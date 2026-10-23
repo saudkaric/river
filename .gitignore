@@ -2,3 +2,10 @@
 .env
 /storage/views/*
 /storage/logs/*
+/storage/sessions/*
+!/storage/views/.gitkeep
+!/storage/logs/.gitkeep
+!/storage/sessions/.gitkeep
+/database/database.sqlite
+.idea
+.vscode
