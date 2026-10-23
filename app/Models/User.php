@@ -10,7 +10,9 @@ class User extends Model
 {
     // Za drugo ime tabele se koristi: protected ?string $table = 'moja_tabela';
 
-    protected array $fillable = ['name', 'email', 'active'];
+    protected array $fillable = ['name', 'email', 'password', 'active'];
+
+    protected array $hidden = ['password'];
 
     protected array $casts = ['active' => 'bool'];
 }

@@ -12,12 +12,12 @@ class HomeController
 {
     public function index(Request $request): Response
     {
-        return view('home', ['name' => 'Saud', 'items' => User::latest()->get()]);
+        return view('home', ['name' => auth()->user()->name ?? 'Guest']);
     }
 
-    public function about(Request $request): string
+    public function about(Request $request): Response
     {
-        return 'About page';
+        return view('about');
     }
 
     public function hello(string $name): string

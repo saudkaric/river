@@ -10,6 +10,7 @@ use River\Core\View\View;
 use River\Core\Exceptions\HttpException;
 use JsonSerializable;
 use River\Core\Session\Session;
+use River\Core\Auth\AuthManager;
 
 if (!function_exists('app')) {
     function app(?string $abstract = null, array $params = []): mixed
@@ -95,8 +96,6 @@ if (!function_exists('dump')) {
 if (!function_exists('dd')) {
     function dd(mixed ...$values): never
     {
-        die("HIRE");
-
         while (ob_get_level() > 0) {
             ob_end_flush();
         }
@@ -162,5 +161,12 @@ if (!function_exists('redirect')) {
     function redirect(string $url, int $status = 302): Response
     {
         return Response::redirect($url, $status);
+    }
+}
+
+if (!function_exists('auth')) {
+    function auth(): AuthManager
+    {
+        return app(AuthManager::class);
     }
 }

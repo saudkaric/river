@@ -16,6 +16,7 @@ use River\Core\Routing\Router;
 use River\Core\Session\Session;
 use River\Core\Support\Env;
 use River\Core\View\View;
+use River\Core\Auth\AuthManager;
 use Throwable;
 
 class Application extends Container
@@ -53,6 +54,11 @@ class Application extends Container
         $this->singleton(Session::class, fn() => new Session(
             $this->basePath('storage/sessions'),
             str_starts_with((string) config('app.url', ''), 'https://'),
+        ));
+
+        $this->singleton(AuthManager::class, fn() => new AuthManager(
+            $this->make(Session::class),
+            $this->make(Config::class),
         ));
     }
 

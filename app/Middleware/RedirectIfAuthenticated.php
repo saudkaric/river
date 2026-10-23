@@ -9,14 +9,10 @@ use River\Core\Http\Request;
 use River\Core\Http\Response;
 use River\Core\Middleware\Middleware;
 
-class AuthMiddleware implements Middleware
+class RedirectIfAuthenticated implements Middleware
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if ($request->header('Authorization') !== 'secret') {
-            return new Response('Unauthorized', 401);
-        }
-
-        return $next($request);
+        return auth()->check() ? redirect('/dashboard') : $next($request);
     }
 }
