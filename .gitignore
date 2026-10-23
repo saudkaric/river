@@ -1,0 +1,4 @@
+/vendor
+.env
+/storage/views/*
+/storage/logs/*

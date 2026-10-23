@@ -1,0 +1,166 @@
+<?php
+
+declare(strict_types=1);
+
+use River\Core\Application;
+use River\Core\Config\Config;
+use River\Core\Http\Response;
+use River\Core\Support\Env;
+use River\Core\View\View;
+use River\Core\Exceptions\HttpException;
+use JsonSerializable;
+use River\Core\Session\Session;
+
+if (!function_exists('app')) {
+    function app(?string $abstract = null, array $params = []): mixed
+    {
+        $app = Application::getInstance();
+
+        return $abstract === null ? $app : $app->make($abstract, $params);
+    }
+}
+
+if (!function_exists('base_path')) {
+    function base_path(string $path = ''): string
+    {
+        return app()->basePath($path);
+    }
+}
+
+if (!function_exists('env')) {
+    function env(string $key, mixed $default = null): mixed
+    {
+        return Env::get($key, $default);
+    }
+}
+
+if (!function_exists('config')) {
+    function config(string $key, mixed $default = null): mixed
+    {
+        return app(Config::class)->get($key, $default);
+    }
+}
+
+if (!function_exists('view')) {
+    function view(string $name, array $data = []): Response
+    {
+        return new Response(app(View::class)->render($name, $data));
+    }
+}
+
+if (!function_exists('e')) {
+    function e(mixed $value): string
+    {
+        return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+    }
+}
+
+
+if (!function_exists('abort')) {
+    function abort(int $status, string $message = '', array $headers = []): never
+    {
+        throw new HttpException($status, $message, $headers);
+    }
+}
+
+
+if (!function_exists('dump')) {
+    function dump(mixed ...$values): void
+    {
+        $caller = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 1)[0];
+        $where = $caller['file'] . ':' . $caller['line'];
+
+        $normalize = function (mixed $v) use (&$normalize) {
+            return match (true) {
+                $v instanceof JsonSerializable => $normalize($v->jsonSerialize()),
+                is_array($v)                   => array_map($normalize, $v),
+                default                        => $v,
+            };
+        };
+
+        foreach ($values as $value) {
+            $out = print_r($normalize($value), true);
+
+            if (PHP_SAPI === 'cli') {
+                echo "$where\n$out\n";
+                continue;
+            }
+
+            echo '<pre style="background:#111827;color:#e5e7eb;padding:1rem;border-radius:8px;margin:1rem;overflow:auto;font:13px/1.5 monospace">'
+                . '<span style="color:#9ca3af">' . e($where) . "</span>\n\n" . e($out) . '</pre>';
+        }
+    }
+}
+
+if (!function_exists('dd')) {
+    function dd(mixed ...$values): never
+    {
+        die("HIRE");
+
+        while (ob_get_level() > 0) {
+            ob_end_flush();
+        }
+
+        dump(...$values);
+
+        exit(1);
+    }
+}
+
+if (!function_exists('session')) {
+    function session(?string $key = null, mixed $default = null): mixed
+    {
+        $session = app(Session::class);
+
+        return $key === null ? $session : $session->get($key, $default);
+    }
+}
+
+if (!function_exists('csrf_token')) {
+    function csrf_token(): string
+    {
+        return app(Session::class)->token();
+    }
+}
+
+if (!function_exists('csrf_field')) {
+    function csrf_field(): string
+    {
+        return '<input type="hidden" name="_token" value="' . e(csrf_token()) . '">';
+    }
+}
+
+if (!function_exists('method_field')) {
+    function method_field(string $method): string
+    {
+        return '<input type="hidden" name="_method" value="' . e(strtoupper($method)) . '">';
+    }
+}
+
+if (!function_exists('old')) {
+    function old(string $key, mixed $default = null): mixed
+    {
+        return session('_old_input', [])[$key] ?? $default;
+    }
+}
+
+if (!function_exists('errors')) {
+    function errors(): array
+    {
+        return session('errors', []);
+    }
+}
+
+if (!function_exists('error')) {
+    function error(string $field): ?string
+    {
+        return errors()[$field][0] ?? null;
+    }
+}
+
+if (!function_exists('redirect')) {
+    function redirect(string $url, int $status = 302): Response
+    {
+        return Response::redirect($url, $status);
+    }
+}
