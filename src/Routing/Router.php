@@ -68,27 +68,30 @@ class Router
 
     /**
      * Route::resource('users', UserController::class, ['only' => ['index', 'show']]);
-     * Imena: users.index, users.create ... (parametar je {id}).
+     * Imena: users.index, users.create ... Parametar je {user} (jednina), pa radi route model binding.
+     * Drugo ime parametra: ['parameter' => 'member'].
      */
     public function resource(string $name, string $controller, array $options = []): void
     {
         $name = trim($name, '/');
         $base = str_replace('/', '.', $name);
+        $param = $options['parameter'] ?? $this->singular(basename($name));
+        $item = "/$name/{" . $param . '}';
 
         $actions = array_diff(
             (array) ($options['only'] ?? self::RESOURCE_ACTIONS),
             (array) ($options['except'] ?? [])
         );
 
-        // "create" mora ići prije "show", inače {id} guta riječ "create"
+        // "create" mora ići prije "show", inače parametar guta riječ "create"
         $routes = [
             'index'   => ['get',    "/$name"],
             'create'  => ['get',    "/$name/create"],
             'store'   => ['post',   "/$name"],
-            'show'    => ['get',    "/$name/{id}"],
-            'edit'    => ['get',    "/$name/{id}/edit"],
-            'update'  => ['put',    "/$name/{id}"],
-            'destroy' => ['delete', "/$name/{id}"],
+            'show'    => ['get',    $item],
+            'edit'    => ['get',    "$item/edit"],
+            'update'  => ['put',    $item],
+            'destroy' => ['delete', $item],
         ];
 
         foreach ($routes as $action => [$verb, $path]) {
@@ -98,8 +101,18 @@ class Router
         }
 
         if (in_array('update', $actions, true)) {
-            $this->patch("/$name/{id}", [$controller, 'update']);
+            $this->patch($item, [$controller, 'update']);
         }
+    }
+
+    private function singular(string $word): string
+    {
+        return match (true) {
+            str_ends_with($word, 'ies')                    => substr($word, 0, -3) . 'y',
+            (bool) preg_match('/(s|x|z|ch|sh)es$/', $word) => substr($word, 0, -2),
+            str_ends_with($word, 's')                      => substr($word, 0, -1),
+            default                                        => $word,
+        };
     }
 
     private function currentGroup(): array
@@ -123,7 +136,7 @@ class Router
         return $result;
     }
 
-    /** route('users.edit', ['id' => 5, 'tab' => 'a']) => /users/5/edit?tab=a */
+    /** route('users.edit', ['user' => $user, 'tab' => 'a']) => /users/5/edit?tab=a */
     public function url(string $name, array $params = []): string
     {
         foreach ($this->routes as $routes) {
@@ -137,10 +150,14 @@ class Router
                         throw new InvalidArgumentException("Missing parameter [{$m[1]}] for route [$name].");
                     }
 
-                    $value = rawurlencode((string) $params[$m[1]]);
+                    $value = $params[$m[1]];
                     unset($params[$m[1]]);
 
-                    return $value;
+                    if ($value instanceof RouteBindable) {
+                        $value = $value->getRouteKey();
+                    }
+
+                    return rawurlencode((string) $value);
                 }, $route->path);
 
                 return $params ? $path . '?' . http_build_query($params) : $path;

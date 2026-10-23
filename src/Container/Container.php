@@ -10,6 +10,8 @@ use ReflectionFunction;
 use ReflectionMethod;
 use ReflectionNamedType;
 use ReflectionType;
+use River\Core\Exceptions\HttpException;
+use River\Core\Routing\RouteBindable;
 use RuntimeException;
 
 class Container
@@ -99,7 +101,7 @@ class Container
             $type = $p->getType();
 
             if (array_key_exists($name, $given)) {
-                $args[] = $this->cast($given[$name], $type);
+                $args[] = $this->bindParameter($given[$name], $type);
             } elseif ($type instanceof ReflectionNamedType && !$type->isBuiltin()) {
                 $args[] = $this->make($type->getName());
             } elseif ($p->isDefaultValueAvailable()) {
@@ -112,6 +114,24 @@ class Container
         }
 
         return $args;
+    }
+
+    /** Za parametar tipa Model (RouteBindable) učitava model iz vrijednosti u URL-u. */
+    private function bindParameter(mixed $value, ?ReflectionType $type): mixed
+    {
+        if (
+            $type instanceof ReflectionNamedType
+            && !$type->isBuiltin()
+            && is_a($type->getName(), RouteBindable::class, true)
+            && (is_string($value) || is_int($value))
+        ) {
+            $class = $type->getName();
+
+            return $class::resolveRouteBinding($value)
+                ?? throw new HttpException(404, basename(str_replace('\\', '/', $class)) . ' not found');
+        }
+
+        return $this->cast($value, $type);
     }
 
     private function cast(mixed $value, ?ReflectionType $type): mixed

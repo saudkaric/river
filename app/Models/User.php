@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Models;
 
 use River\Core\Database\Model;
+use River\Core\Database\Relations\BelongsToMany;
+use River\Core\Database\Relations\HasMany;
 
 class User extends Model
 {
@@ -15,4 +17,14 @@ class User extends Model
     protected array $hidden = ['password'];
 
     protected array $casts = ['active' => 'bool'];
+
+    public function posts(): HasMany
+    {
+        return $this->hasMany(Post::class);
+    }
+
+    public function roles(): BelongsToMany
+    {
+        return $this->belongsToMany(Role::class);
+    }
 }

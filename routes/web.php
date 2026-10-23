@@ -32,3 +32,29 @@ Route::group([
 
     Route::resource('users', UserController::class);
 });
+
+
+use App\Models\Post;
+use App\Models\Role;
+use App\Models\User;
+
+Route::get('/rel/seed', function () {
+    $user = User::first();
+
+    $user->posts()->create(['title' => 'First post', 'body' => 'Hello']);
+    $user->posts()->create(['title' => 'Second post']);
+
+    $admin = Role::create(['name' => 'admin']);
+    $editor = Role::create(['name' => 'editor']);
+    $user->roles()->sync([$admin->id, $editor->id]);
+
+    return 'seeded';
+});
+
+Route::get('/rel/users', fn() => User::with('posts', 'roles')->get());      // eager: 3 upita ukupno
+
+Route::get('/rel/lazy', fn() => User::first()->posts);                      // lazy: upit pri pristupu
+
+Route::get('/rel/posts', fn() => Post::with('user')->get());                // belongsTo
+
+Route::get('/rel/roles/{role}', fn(Role $role) => $role->load('users'));    // binding + belongsToMany

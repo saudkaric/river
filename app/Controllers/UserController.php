@@ -12,7 +12,6 @@ class UserController
 {
     public function index(): Response
     {
-
         return view('users.index', ['users' => User::latest()->get()]);
     }
 
@@ -33,23 +32,21 @@ class UserController
         return redirect(route('admin.users.index'))->with('success', 'User created.');
     }
 
-    public function show(int $id): User
+    public function show(User $user): User
     {
-        return User::findOrFail($id);
+        return $user->load('posts', 'roles');
     }
 
-    public function edit(int $id): Response
+    public function edit(User $user): Response
     {
-        return view('users.edit', ['user' => User::findOrFail($id)]);
+        return view('users.edit', ['user' => $user]);
     }
 
-    public function update(Request $request, int $id): Response
+    public function update(Request $request, User $user): Response
     {
-        $user = User::findOrFail($id);
-
         $data = $request->validate([
             'name'  => 'required|string|min:2|max:100',
-            'email' => "required|email|max:150|unique:users,email,{$id}",
+            'email' => "required|email|max:150|unique:users,email,{$user->id}",
         ]);
 
         $user->update($data);
@@ -57,9 +54,9 @@ class UserController
         return redirect(route('admin.users.index'))->with('success', 'User updated.');
     }
 
-    public function destroy(int $id): Response
+    public function destroy(User $user): Response
     {
-        User::findOrFail($id)->delete();
+        $user->delete();
 
         return redirect(route('admin.users.index'))->with('success', 'User deleted.');
     }

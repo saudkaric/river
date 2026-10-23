@@ -4,8 +4,17 @@ declare(strict_types=1);
 
 namespace River\Core\Database;
 
+use InvalidArgumentException;
 use JsonSerializable;
+use ReflectionMethod;
+use ReflectionNamedType;
+use River\Core\Database\Relations\BelongsTo;
+use River\Core\Database\Relations\BelongsToMany;
+use River\Core\Database\Relations\HasMany;
+use River\Core\Database\Relations\HasOne;
+use River\Core\Database\Relations\Relation;
 use River\Core\Exceptions\HttpException;
+use River\Core\Routing\RouteBindable;
 
 /**
  * @method static ModelQuery where(string|\Closure $column, mixed $operator = null, mixed $value = null)
@@ -13,9 +22,10 @@ use River\Core\Exceptions\HttpException;
  * @method static ModelQuery orderBy(string $column, string $direction = 'asc')
  * @method static ModelQuery latest(string $column = 'id')
  * @method static ModelQuery limit(int $limit)
+ * @method static ?static first()
  * @method static int count(string $column = '*')
  */
-abstract class Model implements JsonSerializable
+abstract class Model implements JsonSerializable, RouteBindable
 {
     protected ?string $table = null;
     protected string $primaryKey = 'id';
@@ -26,6 +36,7 @@ abstract class Model implements JsonSerializable
 
     protected array $attributes = [];
     protected array $original = [];
+    protected array $relations = [];
     protected bool $exists = false;
 
     public function __construct(array $attributes = [])
@@ -35,15 +46,21 @@ abstract class Model implements JsonSerializable
 
     // ---------- naming ----------
 
-    public static function tableFor(string $class): string
+    protected static function snakeName(string $class): string
     {
         $base = basename(str_replace('\\', '/', $class));
-        $snake = strtolower(preg_replace('/(?<!^)[A-Z]/', '_$0', $base));
+
+        return strtolower(preg_replace('/(?<!^)[A-Z]/', '_$0', $base));
+    }
+
+    public static function tableFor(string $class): string
+    {
+        $snake = static::snakeName($class);
 
         return match (true) {
-            (bool) preg_match('/[^aeiou]y$/', $snake)   => substr($snake, 0, -1) . 'ies',
+            (bool) preg_match('/[^aeiou]y$/', $snake)     => substr($snake, 0, -1) . 'ies',
             (bool) preg_match('/(s|x|z|ch|sh)$/', $snake) => $snake . 'es',
-            default                                      => $snake . 's',
+            default                                        => $snake . 's',
         };
     }
 
@@ -62,6 +79,11 @@ abstract class Model implements JsonSerializable
     public static function query(): ModelQuery
     {
         return new ModelQuery(new static());
+    }
+
+    public static function with(string|array ...$relations): ModelQuery
+    {
+        return static::query()->with(...$relations);
     }
 
     public static function all(): array
@@ -91,6 +113,19 @@ abstract class Model implements JsonSerializable
     public static function __callStatic(string $name, array $args): mixed
     {
         return static::query()->$name(...$args);
+    }
+
+    // ---------- route binding ----------
+
+    public function getRouteKey(): int|string
+    {
+        return $this->attributes[$this->primaryKey];
+    }
+
+    /** Za slug umjesto id-ja, redefiniši ovu metodu u modelu. */
+    public static function resolveRouteBinding(int|string $value): ?static
+    {
+        return static::find($value);
     }
 
     // ---------- hydration ----------
@@ -197,6 +232,12 @@ abstract class Model implements JsonSerializable
         return $this->cast($key, $value);
     }
 
+    /** Sirova vrijednost iz baze, bez accessora i castova. */
+    public function getRawAttribute(string $key): mixed
+    {
+        return $this->attributes[$key] ?? null;
+    }
+
     public function setAttribute(string $key, mixed $value): void
     {
         if (($this->casts[$key] ?? null) === 'array' && is_array($value)) {
@@ -222,9 +263,116 @@ abstract class Model implements JsonSerializable
         };
     }
 
-    public function __get(string $key): mixed         { return $this->getAttribute($key); }
-    public function __set(string $key, mixed $value): void { $this->setAttribute($key, $value); }
-    public function __isset(string $key): bool        { return isset($this->attributes[$key]); }
+    // ---------- relations ----------
+
+    protected function hasMany(string $related, ?string $foreignKey = null, ?string $localKey = null): HasMany
+    {
+        return new HasMany($this, $related, $foreignKey ?? static::snakeName(static::class) . '_id', $localKey ?? $this->primaryKey);
+    }
+
+    protected function hasOne(string $related, ?string $foreignKey = null, ?string $localKey = null): HasOne
+    {
+        return new HasOne($this, $related, $foreignKey ?? static::snakeName(static::class) . '_id', $localKey ?? $this->primaryKey);
+    }
+
+    protected function belongsTo(string $related, ?string $foreignKey = null, ?string $ownerKey = null): BelongsTo
+    {
+        return new BelongsTo(
+            $this,
+            $related,
+            $foreignKey ?? static::snakeName($related) . '_id',
+            $ownerKey ?? (new $related())->primaryKey(),
+        );
+    }
+
+    protected function belongsToMany(
+        string $related,
+        ?string $pivotTable = null,
+        ?string $foreignPivotKey = null,
+        ?string $relatedPivotKey = null,
+    ): BelongsToMany {
+        $names = [static::snakeName(static::class), static::snakeName($related)];
+        sort($names);
+
+        return new BelongsToMany(
+            $this,
+            $related,
+            $pivotTable ?? implode('_', $names),
+            $foreignPivotKey ?? static::snakeName(static::class) . '_id',
+            $relatedPivotKey ?? static::snakeName($related) . '_id',
+            $this->primaryKey,
+            (new $related())->primaryKey(),
+        );
+    }
+
+    /** Samo javne metode sa povratnim tipom Relation su relacije (zaštita od $model->delete). */
+    public function isRelationMethod(string $name): bool
+    {
+        if (!method_exists($this, $name)) {
+            return false;
+        }
+
+        $method = new ReflectionMethod($this, $name);
+
+        if (!$method->isPublic() || $method->isStatic()) {
+            return false;
+        }
+
+        $type = $method->getReturnType();
+
+        return $type instanceof ReflectionNamedType && is_a($type->getName(), Relation::class, true);
+    }
+
+    public function setRelation(string $name, mixed $value): static
+    {
+        $this->relations[$name] = $value;
+
+        return $this;
+    }
+
+    public function relationLoaded(string $name): bool
+    {
+        return array_key_exists($name, $this->relations);
+    }
+
+    /** Eager load na već učitanom modelu: $user->load('posts', 'roles'). */
+    public function load(string ...$names): static
+    {
+        foreach ($names as $name) {
+            if (!$this->isRelationMethod($name)) {
+                throw new InvalidArgumentException("Relation [$name] is not defined on " . static::class . '.');
+            }
+
+            $this->$name()->eagerLoad([$this], $name);
+        }
+
+        return $this;
+    }
+
+    // ---------- magic ----------
+
+    public function __get(string $key): mixed
+    {
+        if (array_key_exists($key, $this->relations)) {
+            return $this->relations[$key];
+        }
+
+        if (!array_key_exists($key, $this->attributes) && $this->isRelationMethod($key)) {
+            return $this->relations[$key] = $this->$key()->getResults();
+        }
+
+        return $this->getAttribute($key);
+    }
+
+    public function __set(string $key, mixed $value): void
+    {
+        $this->setAttribute($key, $value);
+    }
+
+    public function __isset(string $key): bool
+    {
+        return isset($this->attributes[$key]) || isset($this->relations[$key]);
+    }
 
     public function toArray(): array
     {
@@ -234,6 +382,18 @@ abstract class Model implements JsonSerializable
             if (!in_array($key, $this->hidden, true)) {
                 $out[$key] = $this->getAttribute($key);
             }
+        }
+
+        foreach ($this->relations as $name => $value) {
+            if (in_array($name, $this->hidden, true)) {
+                continue;
+            }
+
+            $out[$name] = match (true) {
+                $value instanceof self => $value->toArray(),
+                is_array($value)       => array_map(fn($item) => $item instanceof self ? $item->toArray() : $item, $value),
+                default                => $value,
+            };
         }
 
         return $out;
