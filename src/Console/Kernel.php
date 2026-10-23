@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace River\Core\Console;
 
+use Throwable;
 use River\Core\Application;
 use River\Core\Console\Commands\MakeControllerCommand;
 use River\Core\Console\Commands\MakeMiddlewareCommand;
@@ -12,7 +13,7 @@ use River\Core\Console\Commands\MigrateCommand;
 use River\Core\Console\Commands\MigrateRollbackCommand;
 use River\Core\Console\Commands\MigrateStatusCommand;
 use River\Core\Console\Commands\MakeModelCommand;
-use Throwable;
+use River\Core\Console\Commands\RouteListCommand;
 
 class Kernel
 {
@@ -24,6 +25,7 @@ class Kernel
         MakeControllerCommand::class,
         MakeMiddlewareCommand::class,
         MakeModelCommand::class,
+        RouteListCommand::class,
     ];
 
     /** @var array<string, Command> */

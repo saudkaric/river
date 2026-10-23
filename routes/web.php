@@ -1,21 +1,34 @@
 <?php
 
 use River\Core\Routing\Route;
-use App\Controllers\HomeController;
-
 use App\Controllers\AuthController;
+use App\Controllers\UserController;
 use App\Middleware\Authenticate;
 use App\Middleware\RedirectIfAuthenticated;
 
-Route::get('/login', [AuthController::class, 'showLogin'])->middleware(RedirectIfAuthenticated::class);
+
+Route::get('/login', [AuthController::class, 'showLogin'])->middleware(RedirectIfAuthenticated::class)->name('login');
 Route::post('/login', [AuthController::class, 'login'])->middleware(RedirectIfAuthenticated::class);
 
-Route::get('/register', [AuthController::class, 'showRegister'])->middleware(RedirectIfAuthenticated::class);
+Route::get('/register', [AuthController::class, 'showRegister'])->middleware(RedirectIfAuthenticated::class)->name('register');
 Route::post('/register', [AuthController::class, 'register'])->middleware(RedirectIfAuthenticated::class);
 
-Route::post('/logout', [AuthController::class, 'logout'])->middleware(Authenticate::class);
+Route::post('/logout', [AuthController::class, 'logout'])->middleware(Authenticate::class)->name('logout');
 
 Route::get('/dashboard', fn() => view('dashboard'))->middleware(Authenticate::class);
 
-Route::get('/', [HomeController::class, 'index']);
-Route::get('/about', [HomeController::class, 'about']);
+
+Route::get('/', fn() => view('home', ['name' => auth()->user()->name ?? 'Guest']));
+
+Route::get('/about', fn() => view('about'));
+
+
+Route::group([
+    'prefix'     => 'admin',
+    'middleware' => [Authenticate::class],
+    'name'       => 'admin.',
+], function () {
+    Route::get('/', fn() => 'Admin home')->name('home');
+
+    Route::resource('users', UserController::class);
+});

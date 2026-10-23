@@ -10,6 +10,8 @@ namespace River\Core\Routing;
  * @method static RouteDefinition put(string $path, \Closure|array $handler)
  * @method static RouteDefinition patch(string $path, \Closure|array $handler)
  * @method static RouteDefinition delete(string $path, \Closure|array $handler)
+ * @method static void group(array $attributes, \Closure $callback)
+ * @method static void resource(string $name, string $controller, array $options = [])
  */
 class Route
 {

@@ -8,9 +8,9 @@ use River\Core\Http\Response;
 use River\Core\Support\Env;
 use River\Core\View\View;
 use River\Core\Exceptions\HttpException;
-use JsonSerializable;
 use River\Core\Session\Session;
 use River\Core\Auth\AuthManager;
+use River\Core\Routing\Router;
 
 if (!function_exists('app')) {
     function app(?string $abstract = null, array $params = []): mixed
@@ -56,7 +56,6 @@ if (!function_exists('e')) {
     }
 }
 
-
 if (!function_exists('abort')) {
     function abort(int $status, string $message = '', array $headers = []): never
     {
@@ -64,18 +63,17 @@ if (!function_exists('abort')) {
     }
 }
 
-
-if (!function_exists('dump')) {
-    function dump(mixed ...$values): void
+if (!function_exists('dump_html')) {
+    function dump_html(mixed ...$values): void
     {
         $caller = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 1)[0];
-        $where = $caller['file'] . ':' . $caller['line'];
+        $where = ($caller['file'] ?? '') . ':' . ($caller['line'] ?? '');
 
         $normalize = function (mixed $v) use (&$normalize) {
             return match (true) {
-                $v instanceof JsonSerializable => $normalize($v->jsonSerialize()),
-                is_array($v)                   => array_map($normalize, $v),
-                default                        => $v,
+                $v instanceof \JsonSerializable => $normalize($v->jsonSerialize()),
+                is_array($v)                    => array_map($normalize, $v),
+                default                         => $v,
             };
         };
 
@@ -83,24 +81,21 @@ if (!function_exists('dump')) {
             $out = print_r($normalize($value), true);
 
             if (PHP_SAPI === 'cli') {
-                echo "$where\n$out\n";
+                echo $where . PHP_EOL . $out . PHP_EOL;
                 continue;
             }
 
-            echo '<pre style="background:#111827;color:#e5e7eb;padding:1rem;border-radius:8px;margin:1rem;overflow:auto;font:13px/1.5 monospace">'
-                . '<span style="color:#9ca3af">' . e($where) . "</span>\n\n" . e($out) . '</pre>';
+            echo '<pre style="background:#111827;color:#e5e7eb;padding:1rem;margin:1rem;border-radius:8px">'
+                . htmlspecialchars($where . "\n\n" . $out, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')
+                . '</pre>';
         }
     }
 }
 
-if (!function_exists('dd')) {
-    function dd(mixed ...$values): never
+if (!function_exists('ddd')) {
+    function ddd(mixed ...$values): never
     {
-        while (ob_get_level() > 0) {
-            ob_end_flush();
-        }
-
-        dump(...$values);
+        dump_html(...$values);
 
         exit(1);
     }
@@ -168,5 +163,12 @@ if (!function_exists('auth')) {
     function auth(): AuthManager
     {
         return app(AuthManager::class);
+    }
+}
+
+if (!function_exists('route')) {
+    function route(string $name, array $params = []): string
+    {
+        return app(Router::class)->url($name, $params);
     }
 }
