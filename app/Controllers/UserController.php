@@ -12,7 +12,7 @@ class UserController
 {
     public function index(): Response
     {
-        return view('users.index', ['users' => User::latest()->get()]);
+        return view('users.index', ['users' => User::latest()->paginate(10)]);
     }
 
     public function create(): Response

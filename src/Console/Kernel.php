@@ -14,6 +14,10 @@ use River\Core\Console\Commands\MigrateRollbackCommand;
 use River\Core\Console\Commands\MigrateStatusCommand;
 use River\Core\Console\Commands\MakeModelCommand;
 use River\Core\Console\Commands\RouteListCommand;
+use River\Core\Console\Commands\DbSeedCommand;
+use River\Core\Console\Commands\MigrateFreshCommand;
+use River\Core\Console\Commands\MakeSeederCommand;
+
 
 class Kernel
 {
@@ -26,6 +30,9 @@ class Kernel
         MakeMiddlewareCommand::class,
         MakeModelCommand::class,
         RouteListCommand::class,
+        DbSeedCommand::class,
+        MigrateFreshCommand::class,
+        MakeSeederCommand::class,
     ];
 
     /** @var array<string, Command> */

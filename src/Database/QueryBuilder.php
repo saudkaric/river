@@ -6,6 +6,7 @@ namespace River\Core\Database;
 
 use Closure;
 use InvalidArgumentException;
+use River\Core\Pagination\Paginator;
 
 class QueryBuilder
 {
@@ -165,6 +166,19 @@ class QueryBuilder
     public function exists(): bool
     {
         return $this->count() > 0;
+    }
+
+    public function paginate(int $perPage = 15, ?int $page = null): Paginator
+    {
+        $perPage = max(1, $perPage);
+        $page = max(1, $page ?? Paginator::currentPageFromRequest());
+
+        $total = $this->count();
+        $items = $total === 0
+            ? []
+            : (clone $this)->limit($perPage)->offset(($page - 1) * $perPage)->get();
+
+        return Paginator::make($items, $total, $perPage, $page);
     }
 
     // ---------- pisanje ----------

@@ -7,7 +7,8 @@
     "autoload": {
         "psr-4": {
             "River\\Core\\": "src/",
-            "App\\": "app/"
+            "App\\": "app/",
+            "Database\\Seeders\\": "database/seeders/"
         },
         "files": ["src/helpers.php"]
     }

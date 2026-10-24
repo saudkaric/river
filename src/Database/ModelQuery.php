@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace River\Core\Database;
 
 use InvalidArgumentException;
+use River\Core\Pagination\Paginator;
 
 class ModelQuery
 {
@@ -48,6 +49,15 @@ class ModelQuery
         $row = $this->builder->find($id, $this->model->primaryKey());
 
         return $row === null ? null : $this->eagerLoad([$this->model->newFromRow($row)])[0];
+    }
+
+    public function paginate(int $perPage = 15, ?int $page = null): Paginator
+    {
+        $paginator = $this->builder->paginate($perPage, $page);
+
+        $models = array_map(fn(array $row) => $this->model->newFromRow($row), $paginator->items());
+
+        return $paginator->withItems($this->eagerLoad($models));
     }
 
     private function eagerLoad(array $models): array

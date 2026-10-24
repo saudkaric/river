@@ -27,4 +27,6 @@
             </tr>
         @endforeach
     </table>
+    {!! $users->links() !!}
+    <p><small>Showing {{ $users->from() }}-{{ $users->to() }} of {{ $users->total() }}</small></p>
 @endsection

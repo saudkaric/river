@@ -38,4 +38,35 @@ class Schema
 
         return (int) ($connection->selectOne($sql, [$table])['c'] ?? 0) > 0;
     }
+
+    /** Briše sve tabele (za migrate:fresh). */
+    public static function dropAllTables(): void
+    {
+        $connection = DB::connection();
+        $driver = $connection->driver();
+
+        if ($driver === 'mysql') {
+            $tables = array_column(
+                $connection->select('select table_name as name from information_schema.tables where table_schema = database() and table_type = ?', ['BASE TABLE']),
+                'name'
+            );
+            $off = 'set foreign_key_checks = 0';
+            $on = 'set foreign_key_checks = 1';
+        } else {
+            $tables = array_column(
+                $connection->select("select name from sqlite_master where type = 'table' and name not like 'sqlite_%'"),
+                'name'
+            );
+            $off = 'pragma foreign_keys = off';
+            $on = 'pragma foreign_keys = on';
+        }
+
+        $connection->statement($off);
+
+        foreach ($tables as $table) {
+            $connection->statement('drop table if exists ' . Blueprint::quote($table, $driver));
+        }
+
+        $connection->statement($on);
+    }
 }

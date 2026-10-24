@@ -54,6 +54,11 @@ class Request
         return $this->body + $this->query;
     }
 
+    public function query(?string $key = null, mixed $default = null): mixed
+    {
+        return $key === null ? $this->query : ($this->query[$key] ?? $default);
+    }
+
     public function has(string $key): bool
     {
         return array_key_exists($key, $this->all());
