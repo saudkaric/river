@@ -5,7 +5,19 @@ use App\Controllers\AuthController;
 use App\Controllers\UserController;
 use App\Middleware\Authenticate;
 use App\Middleware\RedirectIfAuthenticated;
+use App\Controllers\PasswordResetController;
 
+Route::get('/forgot-password', [PasswordResetController::class, 'showForgot'])
+    ->middleware(RedirectIfAuthenticated::class)->name('password.request');
+
+Route::post('/forgot-password', [PasswordResetController::class, 'sendLink'])
+    ->middleware(RedirectIfAuthenticated::class)->name('password.email');
+
+Route::get('/reset-password/{token}', [PasswordResetController::class, 'showReset'])
+    ->middleware(RedirectIfAuthenticated::class)->name('password.reset');
+
+Route::post('/reset-password', [PasswordResetController::class, 'reset'])
+    ->middleware(RedirectIfAuthenticated::class)->name('password.update');
 
 Route::get('/login', [AuthController::class, 'showLogin'])->middleware(RedirectIfAuthenticated::class)->name('login');
 Route::post('/login', [AuthController::class, 'login'])->middleware(RedirectIfAuthenticated::class);

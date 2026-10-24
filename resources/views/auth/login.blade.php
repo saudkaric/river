@@ -27,5 +27,7 @@
         </p>
 
         <button type="submit">Login</button>
+
+        <p><a href="{{ route('password.request') }}">Forgot your password?</a></p>
     </form>
 @endsection
