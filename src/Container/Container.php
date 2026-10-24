@@ -11,6 +11,8 @@ use ReflectionMethod;
 use ReflectionNamedType;
 use ReflectionType;
 use River\Core\Exceptions\HttpException;
+use River\Core\Http\FormRequest;
+use River\Core\Http\Request;
 use River\Core\Routing\RouteBindable;
 use RuntimeException;
 
@@ -103,7 +105,7 @@ class Container
             if (array_key_exists($name, $given)) {
                 $args[] = $this->bindParameter($given[$name], $type);
             } elseif ($type instanceof ReflectionNamedType && !$type->isBuiltin()) {
-                $args[] = $this->make($type->getName());
+                $args[] = $this->makeDependency($type->getName());
             } elseif ($p->isDefaultValueAvailable()) {
                 $args[] = $p->getDefaultValue();
             } elseif ($type?->allowsNull()) {
@@ -114,6 +116,16 @@ class Container
         }
 
         return $args;
+    }
+
+    /** FormRequest se gradi iz trenutnog requesta, pa se autorizuje i validira prije ulaska u kontroler. */
+    private function makeDependency(string $class): object
+    {
+        if (is_a($class, FormRequest::class, true)) {
+            return $class::createFrom($this->make(Request::class))->resolveAndValidate();
+        }
+
+        return $this->make($class);
     }
 
     /** Za parametar tipa Model (RouteBindable) učitava model iz vrijednosti u URL-u. */

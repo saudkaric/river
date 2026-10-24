@@ -206,6 +206,7 @@ class Router
 
     private function run(RouteDefinition $route, Request $request, array $params): Response
     {
+        $request->setRouteParams($params);
         $this->container->instance(Request::class, $request);
 
         $result = $this->container->call($route->handler, $params);

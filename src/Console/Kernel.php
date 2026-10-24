@@ -17,6 +17,7 @@ use River\Core\Console\Commands\RouteListCommand;
 use River\Core\Console\Commands\DbSeedCommand;
 use River\Core\Console\Commands\MigrateFreshCommand;
 use River\Core\Console\Commands\MakeSeederCommand;
+use River\Core\Console\Commands\MakeRequestCommand;
 
 
 class Kernel
@@ -33,6 +34,7 @@ class Kernel
         DbSeedCommand::class,
         MigrateFreshCommand::class,
         MakeSeederCommand::class,
+        MakeRequestCommand::class,
     ];
 
     /** @var array<string, Command> */

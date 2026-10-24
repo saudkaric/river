@@ -8,6 +8,8 @@ use River\Core\Validation\Validator;
 
 class Request
 {
+    private array $routeParams = [];
+
     public function __construct(
         private string $method,
         private string $uri,
@@ -41,8 +43,15 @@ class Request
         return new static($method, '/' . trim($uri, '/'), $_GET, $body, getallheaders() ?: []);
     }
 
-    public function method(): string { return $this->method; }
-    public function uri(): string    { return $this->uri; }
+    public function method(): string  { return $this->method; }
+    public function uri(): string     { return $this->uri; }
+    public function body(): array     { return $this->body; }
+    public function headers(): array  { return $this->headers; }
+
+    public function query(?string $key = null, mixed $default = null): mixed
+    {
+        return $key === null ? $this->query : ($this->query[$key] ?? $default);
+    }
 
     public function input(string $key, mixed $default = null): mixed
     {
@@ -52,11 +61,6 @@ class Request
     public function all(): array
     {
         return $this->body + $this->query;
-    }
-
-    public function query(?string $key = null, mixed $default = null): mixed
-    {
-        return $key === null ? $this->query : ($this->query[$key] ?? $default);
     }
 
     public function has(string $key): bool
@@ -85,6 +89,24 @@ class Request
     {
         return str_contains((string) $this->header('Accept', ''), 'application/json')
             || str_starts_with($this->uri, '/api');
+    }
+
+    // ---------- route parametri ----------
+
+    public function setRouteParams(array $params): void
+    {
+        $this->routeParams = $params;
+    }
+
+    public function routeParams(): array
+    {
+        return $this->routeParams;
+    }
+
+    /** Sirova vrijednost iz URL-a, npr. $request->route('user') => "5". */
+    public function route(string $key, mixed $default = null): mixed
+    {
+        return $this->routeParams[$key] ?? $default;
     }
 
     /** Vraća validirane podatke ili baca ValidationException. */

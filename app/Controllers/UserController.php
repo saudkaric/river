@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Models\User;
-use River\Core\Http\Request;
+use App\Requests\StoreUserRequest;
+use App\Requests\UpdateUserRequest;
 use River\Core\Http\Response;
 
 class UserController
@@ -20,14 +21,9 @@ class UserController
         return view('users.create');
     }
 
-    public function store(Request $request): Response
+    public function store(StoreUserRequest $request): Response
     {
-        $data = $request->validate([
-            'name'  => 'required|string|min:2|max:100',
-            'email' => 'required|email|max:150|unique:users,email',
-        ]);
-
-        User::create($data);
+        User::create($request->validated());
 
         return redirect(route('admin.users.index'))->with('success', 'User created.');
     }
@@ -42,14 +38,9 @@ class UserController
         return view('users.edit', ['user' => $user]);
     }
 
-    public function update(Request $request, User $user): Response
+    public function update(UpdateUserRequest $request, User $user): Response
     {
-        $data = $request->validate([
-            'name'  => 'required|string|min:2|max:100',
-            'email' => "required|email|max:150|unique:users,email,{$user->id}",
-        ]);
-
-        $user->update($data);
+        $user->update($request->validated());
 
         return redirect(route('admin.users.index'))->with('success', 'User updated.');
     }
