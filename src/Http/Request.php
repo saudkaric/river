@@ -48,6 +48,11 @@ class Request
     public function body(): array     { return $this->body; }
     public function headers(): array  { return $this->headers; }
 
+    public function ip(): string
+    {
+        return (string) ($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0');
+    }
+
     public function query(?string $key = null, mixed $default = null): mixed
     {
         return $key === null ? $this->query : ($this->query[$key] ?? $default);

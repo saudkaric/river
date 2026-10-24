@@ -9,6 +9,7 @@ use River\Core\Auth\Auth;
 use River\Core\Http\Request;
 use River\Core\Http\Response;
 use River\Core\Validation\ValidationException;
+use River\Core\Cache\RateLimiter;
 
 class AuthController
 {
@@ -17,16 +18,28 @@ class AuthController
         return view('auth.login');
     }
 
-    public function login(Request $request): Response
+    public function login(Request $request, RateLimiter $limiter): Response
     {
         $credentials = $request->validate([
             'email'    => 'required|email',
             'password' => 'required|string',
         ]);
 
+        $key = 'login:' . sha1(strtolower($credentials['email']) . '|' . $request->ip());
+
+        if ($limiter->tooManyAttempts($key, 5)) {
+            $seconds = $limiter->availableIn($key);
+
+            throw new ValidationException(['email' => ["Too many login attempts. Try again in {$seconds} seconds."]]);
+        }
+
         if (!Auth::attempt($credentials)) {
+            $limiter->hit($key, 300);   // 5 pogrešnih pokušaja => 5 minuta pauze
+
             throw new ValidationException(['email' => ['These credentials do not match our records.']]);
         }
+
+        $limiter->clear($key);
 
         return redirect(session()->pull('intended', '/dashboard'));
     }

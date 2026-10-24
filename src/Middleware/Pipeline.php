@@ -18,9 +18,22 @@ class Pipeline
         $pipeline = array_reduce(
             array_reverse($middleware),
             fn(Closure $next, string|Middleware $m) => function (Request $request) use ($m, $next): Response {
-                $instance = is_string($m) ? $this->container->make($m) : $m;
+                $params = [];
 
-                return $instance->handle($request, $next);
+                if (is_string($m)) {
+                    $class = $m;
+
+                    if (str_contains($m, ':')) {
+                        [$class, $raw] = explode(':', $m, 2);
+                        $params = $raw === '' ? [] : explode(',', $raw);
+                    }
+
+                    $instance = $this->container->make($class);
+                } else {
+                    $instance = $m;
+                }
+
+                return $instance->handle($request, $next, ...$params);
             },
             $destination
         );

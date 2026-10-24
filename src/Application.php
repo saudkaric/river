@@ -20,6 +20,9 @@ use River\Core\View\View;
 use River\Core\Auth\AuthManager;
 use River\Core\Log\Logger;
 use River\Core\Mail\Mailer;
+use River\Core\Cache\FileStore;
+use River\Core\Cache\Store;
+
 
 class Application extends Container
 {
@@ -76,6 +79,10 @@ class Application extends Container
         $this->singleton(Mailer::class, fn() => new Mailer(
             $this->make(Config::class),
             $this->make(View::class),
+        ));
+
+        $this->singleton(Store::class, fn() => new FileStore(
+            (string) $this->make(Config::class)->get('cache.path')
         ));
     }
 

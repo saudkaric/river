@@ -12,6 +12,7 @@ use River\Core\Session\Session;
 use River\Core\Auth\AuthManager;
 use River\Core\Routing\Router;
 use River\Core\Log\Logger;
+use River\Core\Cache\Store;
 
 if (!function_exists('app')) {
     function app(?string $abstract = null, array $params = []): mixed
@@ -187,5 +188,25 @@ if (!function_exists('logger')) {
         $logger->debug($message, $context);
 
         return null;
+    }
+}
+
+if (!function_exists('cache')) {
+    /** cache() vraća Store, cache('ključ') čita vrijednost. */
+    function cache(?string $key = null, mixed $default = null): mixed
+    {
+        $store = app(Store::class);
+
+        return $key === null ? $store : $store->get($key, $default);
+    }
+}
+
+if (!function_exists('cache')) {
+    /** cache() vraća Store, cache('ključ') čita vrijednost. */
+    function cache(?string $key = null, mixed $default = null): mixed
+    {
+        $store = app(Store::class);
+
+        return $key === null ? $store : $store->get($key, $default);
     }
 }

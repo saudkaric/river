@@ -19,6 +19,7 @@ use River\Core\Console\Commands\MigrateFreshCommand;
 use River\Core\Console\Commands\MakeSeederCommand;
 use River\Core\Console\Commands\MakeRequestCommand;
 use River\Core\Console\Commands\MakeMailCommand;
+use River\Core\Console\Commands\CacheClearCommand;
 
 class Kernel
 {
@@ -36,6 +37,7 @@ class Kernel
         MakeSeederCommand::class,
         MakeRequestCommand::class,
         MakeMailCommand::class,
+        CacheClearCommand::class,
     ];
 
     /** @var array<string, Command> */
