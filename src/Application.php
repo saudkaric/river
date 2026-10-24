@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace River\Core;
 
+use Throwable;
 use River\Core\Config\Config;
 use River\Core\Container\Container;
 use River\Core\Database\Connection;
@@ -17,7 +18,8 @@ use River\Core\Session\Session;
 use River\Core\Support\Env;
 use River\Core\View\View;
 use River\Core\Auth\AuthManager;
-use Throwable;
+use River\Core\Log\Logger;
+use River\Core\Mail\Mailer;
 
 class Application extends Container
 {
@@ -59,6 +61,21 @@ class Application extends Container
         $this->singleton(AuthManager::class, fn() => new AuthManager(
             $this->make(Session::class),
             $this->make(Config::class),
+        ));
+
+        $this->singleton(Logger::class, function () {
+            $config = $this->make(Config::class);
+
+            return new Logger(
+                (string) $config->get('logging.path'),
+                (string) $config->get('logging.level', 'debug'),
+                (string) $config->get('app.env', 'production'),
+            );
+        });
+
+        $this->singleton(Mailer::class, fn() => new Mailer(
+            $this->make(Config::class),
+            $this->make(View::class),
         ));
     }
 

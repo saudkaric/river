@@ -11,6 +11,7 @@ use River\Core\Exceptions\HttpException;
 use River\Core\Session\Session;
 use River\Core\Auth\AuthManager;
 use River\Core\Routing\Router;
+use River\Core\Log\Logger;
 
 if (!function_exists('app')) {
     function app(?string $abstract = null, array $params = []): mixed
@@ -170,5 +171,21 @@ if (!function_exists('route')) {
     function route(string $name, array $params = []): string
     {
         return app(Router::class)->url($name, $params);
+    }
+}
+
+if (!function_exists('logger')) {
+    /** logger() vraća Logger, logger('poruka') upisuje debug zapis. */
+    function logger(?string $message = null, array $context = []): ?Logger
+    {
+        $logger = app(Logger::class);
+
+        if ($message === null) {
+            return $logger;
+        }
+
+        $logger->debug($message, $context);
+
+        return null;
     }
 }

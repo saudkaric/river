@@ -18,7 +18,7 @@ use River\Core\Console\Commands\DbSeedCommand;
 use River\Core\Console\Commands\MigrateFreshCommand;
 use River\Core\Console\Commands\MakeSeederCommand;
 use River\Core\Console\Commands\MakeRequestCommand;
-
+use River\Core\Console\Commands\MakeMailCommand;
 
 class Kernel
 {
@@ -35,6 +35,7 @@ class Kernel
         MigrateFreshCommand::class,
         MakeSeederCommand::class,
         MakeRequestCommand::class,
+        MakeMailCommand::class,
     ];
 
     /** @var array<string, Command> */
