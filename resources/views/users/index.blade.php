@@ -17,8 +17,8 @@
                 <td>{{ $user->name }}</td>
                 <td>{{ $user->email }}</td>
                 <td>
-                    <a href="{{ route('admin.users.edit', ['id' => $user->id]) }}">Edit</a>
-                    <form method="POST" action="{{ route('admin.users.destroy', ['id' => $user->id]) }}" style="display:inline">
+                    <a href="{{ route('admin.users.edit', ['user' => $user]) }}">Edit</a>
+                    <form method="POST" action="{{ route('admin.users.destroy', ['user' => $user]) }}" style="display:inline">
                         @csrf
                         @method('DELETE')
                         <button type="submit">Delete</button>
