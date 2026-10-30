@@ -48,14 +48,3 @@ Route::group([
 
     Route::resource('users', UserController::class);
 });
-
-
-use River\Core\Cache\Cache;
-Route::get('/cache/test', fn() => [
-    'visits' => Cache::increment('visits', 1, 30),
-    'cached' => Cache::remember('time', 10, fn() => date('H:i:s')),
-    'ttl'    => Cache::ttl('visits'),
-    'now'    => date('H:i:s'),
-]);
-
-Route::get('/throttle/test', fn() => 'ok')->middleware(ThrottleRequests::with(3, 1));

@@ -4,86 +4,68 @@ declare(strict_types=1);
 
 namespace River\Core;
 
-use Throwable;
 use River\Core\Config\Config;
 use River\Core\Container\Container;
-use River\Core\Database\Connection;
 use River\Core\Exceptions\Handler;
 use River\Core\Http\Request;
 use River\Core\Http\Response;
 use River\Core\Middleware\Middleware;
 use River\Core\Middleware\Pipeline;
+use River\Core\Providers\AuthServiceProvider;
+use River\Core\Providers\CacheServiceProvider;
+use River\Core\Providers\DatabaseServiceProvider;
+use River\Core\Providers\LogServiceProvider;
+use River\Core\Providers\MailServiceProvider;
+use River\Core\Providers\ServiceProvider;
+use River\Core\Providers\SessionServiceProvider;
+use River\Core\Providers\ViewServiceProvider;
 use River\Core\Routing\Router;
-use River\Core\Session\Session;
 use River\Core\Support\Env;
-use River\Core\View\View;
-use River\Core\Auth\AuthManager;
-use River\Core\Log\Logger;
-use River\Core\Mail\Mailer;
-use River\Core\Cache\FileStore;
-use River\Core\Cache\Store;
-
+use Throwable;
 
 class Application extends Container
 {
+    private const CORE_PROVIDERS = [
+        CacheServiceProvider::class,
+        DatabaseServiceProvider::class,
+        SessionServiceProvider::class,
+        AuthServiceProvider::class,
+        ViewServiceProvider::class,
+        LogServiceProvider::class,
+        MailServiceProvider::class,
+    ];
+
     private static ?self $instance = null;
+
     private array $middleware = [];
+
+    /** @var ServiceProvider[] */
+    private array $providers = [];
+
+    private bool $booted = false;
 
     public function __construct(private string $basePath)
     {
         self::$instance = $this;
 
+        // bootstrap: ovo mora postojati prije providera
         $this->instance(self::class, $this);
         $this->instance(Container::class, $this);
         $this->instance(Router::class, new Router($this));
 
         Env::load($this->basePath('.env'));
-        $this->instance(Config::class, Config::fromDirectory($this->basePath('config')));
+        $config = Config::fromDirectory($this->basePath('config'));
+        $this->instance(Config::class, $config);
 
         $handler = new Handler($this);
         $this->instance(Handler::class, $handler);
         $handler->register();
 
-        $this->singleton(View::class, fn() => new View(
-            $this->basePath('resources/views'),
-            $this->basePath('storage/views'),
-        ));
+        foreach ([...self::CORE_PROVIDERS, ...(array) $config->get('app.providers', [])] as $provider) {
+            $this->register($provider);
+        }
 
-        $this->singleton(Connection::class, function () {
-            $config = $this->make(Config::class);
-            $name = $config->get('database.default');
-
-            return new Connection($config->get("database.connections.$name"));
-        });
-
-        $this->singleton(Session::class, fn() => new Session(
-            $this->basePath('storage/sessions'),
-            str_starts_with((string) config('app.url', ''), 'https://'),
-        ));
-
-        $this->singleton(AuthManager::class, fn() => new AuthManager(
-            $this->make(Session::class),
-            $this->make(Config::class),
-        ));
-
-        $this->singleton(Logger::class, function () {
-            $config = $this->make(Config::class);
-
-            return new Logger(
-                (string) $config->get('logging.path'),
-                (string) $config->get('logging.level', 'debug'),
-                (string) $config->get('app.env', 'production'),
-            );
-        });
-
-        $this->singleton(Mailer::class, fn() => new Mailer(
-            $this->make(Config::class),
-            $this->make(View::class),
-        ));
-
-        $this->singleton(Store::class, fn() => new FileStore(
-            (string) $this->make(Config::class)->get('cache.path')
-        ));
+        $this->boot();
     }
 
     public static function getInstance(): self
@@ -94,6 +76,37 @@ class Application extends Container
     public function basePath(string $path = ''): string
     {
         return rtrim($this->basePath . '/' . ltrim($path, '/'), '/');
+    }
+
+    public function register(string|ServiceProvider $provider): ServiceProvider
+    {
+        $class = is_string($provider) ? $provider : $provider::class;
+
+        foreach ($this->providers as $existing) {
+            if ($existing::class === $class) {
+                return $existing;
+            }
+        }
+
+        $instance = is_string($provider) ? new $provider($this) : $provider;
+        $instance->register();
+        $this->providers[] = $instance;
+
+        if ($this->booted) {
+            $instance->boot();
+        }
+
+        return $instance;
+    }
+
+    private function boot(): void
+    {
+        // indeksna petlja jer provider u boot() može registrovati novi provider
+        for ($i = 0; $i < count($this->providers); $i++) {
+            $this->providers[$i]->boot();
+        }
+
+        $this->booted = true;
     }
 
     public function router(): Router

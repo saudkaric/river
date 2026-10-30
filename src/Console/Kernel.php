@@ -20,6 +20,7 @@ use River\Core\Console\Commands\MakeSeederCommand;
 use River\Core\Console\Commands\MakeRequestCommand;
 use River\Core\Console\Commands\MakeMailCommand;
 use River\Core\Console\Commands\CacheClearCommand;
+use River\Core\Console\Commands\MakeProviderCommand;
 
 class Kernel
 {
@@ -38,6 +39,7 @@ class Kernel
         MakeRequestCommand::class,
         MakeMailCommand::class,
         CacheClearCommand::class,
+        MakeProviderCommand::class,
     ];
 
     /** @var array<string, Command> */

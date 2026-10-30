@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace River\Core\Console\Commands;
 
 use River\Core\Console\Command;
-use River\Core\Routing\Route;
 
 class RouteListCommand extends Command
 {
@@ -14,9 +13,6 @@ class RouteListCommand extends Command
 
     public function handle(array $args, array $options): int
     {
-        Route::setRouter($this->app->router());
-        require $this->app->basePath('routes/web.php');
-
         $rows = $this->app->router()->all();
         usort($rows, fn($a, $b) => [$a[1]->path, $a[0]] <=> [$b[1]->path, $b[0]]);
 
