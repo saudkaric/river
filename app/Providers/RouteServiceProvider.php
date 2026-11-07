@@ -6,6 +6,7 @@ namespace App\Providers;
 
 use App\Middleware\TimerMiddleware;
 use River\Core\Middleware\StartSession;
+use River\Core\Middleware\ThrottleRequests;
 use River\Core\Middleware\VerifyCsrfToken;
 use River\Core\Providers\ServiceProvider;
 use River\Core\Routing\Route;
@@ -14,14 +15,26 @@ class RouteServiceProvider extends ServiceProvider
 {
     public function boot(): void
     {
-        // globalni middleware, redoslijed je bitan (sesija prije CSRF-a)
-        $this->app->middleware(TimerMiddleware::class)
-            ->middleware(StartSession::class)
-            ->middleware(VerifyCsrfToken::class);
+        // globalno za sve
+        $this->app->middleware(TimerMiddleware::class);
 
         Route::setRouter($this->app->router());
 
-        $this->loadRoutes('routes/web.php');
+        // web: sesija + CSRF (redoslijed je bitan)
+        Route::group([
+            'middleware' => [StartSession::class, VerifyCsrfToken::class],
+        ], function () {
+            $this->loadRoutes('routes/web.php');
+        });
+
+        // api: bez sesije i CSRF-a, JSON greške, throttle po IP-u
+        Route::group([
+            'prefix'     => 'api',
+            'name'       => 'api.',
+            'middleware' => [ThrottleRequests::with(120, 1, 'api-ip')],
+        ], function () {
+            $this->loadRoutes('routes/api.php');
+        });
     }
 
     /** Fajl se učitava u izolovanom scope-u, bez $this. */

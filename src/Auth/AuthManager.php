@@ -20,8 +20,8 @@ class AuthManager
         return $this->config->get('auth.model');
     }
 
-    /** attempt(['email' => ..., 'password' => ...]) */
-    public function attempt(array $credentials): bool
+    /** Provjerava kredencijale bez sesije (koristi ga i web attempt() i API). */
+    public function validate(array $credentials): ?Model
     {
         $password = (string) ($credentials['password'] ?? '');
         unset($credentials['password']);
@@ -38,18 +38,30 @@ class AuthManager
         if ($user === null) {
             password_hash($password, PASSWORD_DEFAULT); // izjednači vrijeme odgovora (user enumeration)
 
-            return false;
+            return null;
         }
 
         $hash = $user->password;
 
         if (!is_string($hash) || !password_verify($password, $hash)) {
-            return false;
+            return null;
         }
 
         if (password_needs_rehash($hash, PASSWORD_DEFAULT)) {
             $user->password = password_hash($password, PASSWORD_DEFAULT);
             $user->save();
+        }
+
+        return $user;
+    }
+
+    /** attempt(['email' => ..., 'password' => ...]) */
+    public function attempt(array $credentials): bool
+    {
+        $user = $this->validate($credentials);
+
+        if ($user === null) {
+            return false;
         }
 
         $this->login($user);
@@ -65,6 +77,19 @@ class AuthManager
 
         $this->user = $user;
         $this->resolved = true;
+    }
+
+    /** Za token auth: korisnik važi samo za ovaj request, bez sesije. */
+    public function setUser(Model $user): void
+    {
+        $this->user = $user;
+        $this->resolved = true;
+    }
+
+    /** Vraća korisnika samo ako je već utvrđen (ne pokreće sesiju). */
+    public function resolvedUser(): ?Model
+    {
+        return $this->resolved ? $this->user : null;
     }
 
     public function logout(): void

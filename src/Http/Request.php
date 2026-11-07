@@ -90,10 +90,20 @@ class Request
         return $headers[strtolower($key)] ?? $default;
     }
 
+    public function bearerToken(): ?string
+    {
+        if (preg_match('/^Bearer\s+(\S+)$/i', (string) $this->header('Authorization', ''), $m)) {
+            return $m[1];
+        }
+
+        return null;
+    }
+
     public function expectsJson(): bool
     {
         return str_contains((string) $this->header('Accept', ''), 'application/json')
-            || str_starts_with($this->uri, '/api');
+            || $this->uri === '/api'
+            || str_starts_with($this->uri, '/api/');
     }
 
     // ---------- route parametri ----------

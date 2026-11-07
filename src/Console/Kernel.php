@@ -21,6 +21,7 @@ use River\Core\Console\Commands\MakeRequestCommand;
 use River\Core\Console\Commands\MakeMailCommand;
 use River\Core\Console\Commands\CacheClearCommand;
 use River\Core\Console\Commands\MakeProviderCommand;
+use River\Core\Console\Commands\TinkerCommand;
 
 class Kernel
 {
@@ -40,6 +41,7 @@ class Kernel
         MakeMailCommand::class,
         CacheClearCommand::class,
         MakeProviderCommand::class,
+        TinkerCommand::class,
     ];
 
     /** @var array<string, Command> */
