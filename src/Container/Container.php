@@ -159,4 +159,9 @@ class Container
             default => $value,
         };
     }
+
+    public function has(string $abstract): bool
+    {
+        return isset($this->instances[$abstract]) || isset($this->bindings[$abstract]);
+    }
 }

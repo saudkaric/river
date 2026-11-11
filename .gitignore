@@ -11,3 +11,6 @@
 /database/database.sqlite
 .idea
 .vscode
+/storage/testing
+.phpunit.cache
+.phpunit.result.cache

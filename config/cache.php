@@ -1,5 +1,5 @@
 <?php
 
 return [
-    'path' => base_path('storage/cache'),
+    'path' => base_path(env('CACHE_PATH', 'storage/cache')),
 ];

@@ -24,13 +24,13 @@ class Paginator implements Countable, IteratorAggregate, JsonSerializable
         unset($this->query['page']);
     }
 
-    /** Čita stranicu i URL iz trenutnog requesta (?page=2). */
+    /** Čita stranicu i URL iz trenutnog requesta (?page=2), ako request postoji. */
     public static function make(array $items, int $total, int $perPage, int $page): static
     {
         $path = '/';
         $query = [];
 
-        if (PHP_SAPI !== 'cli') {
+        if (app()->has(Request::class)) {
             $request = app(Request::class);
             $path = $request->uri();
             $query = $request->query();
@@ -41,7 +41,7 @@ class Paginator implements Countable, IteratorAggregate, JsonSerializable
 
     public static function currentPageFromRequest(): int
     {
-        if (PHP_SAPI === 'cli') {
+        if (!app()->has(Request::class)) {
             return 1;
         }
 

@@ -28,7 +28,13 @@ class Handler
         503 => 'Service Unavailable',
     ];
 
-    public function __construct(private Application $app) {}
+    private int $baseObLevel;
+
+    public function __construct(private Application $app)
+    {
+        // u CLI-ju (PHPUnit) buferi otvoreni prije aplikacije nisu naši, pa ih ne diramo
+        $this->baseObLevel = PHP_SAPI === 'cli' ? ob_get_level() : 0;
+    }
 
     /** Hvata sve: warninge, neuhvaćene exceptione i fatalne greške. */
     public function register(): void
@@ -69,7 +75,7 @@ class Handler
 
     public function render(Throwable $e, Request $request): Response
     {
-        while (ob_get_level() > 0) {
+        while (ob_get_level() > $this->baseObLevel) {
             ob_end_clean();
         }
 
