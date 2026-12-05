@@ -92,6 +92,13 @@ class AuthManager
         return $this->resolved ? $this->user : null;
     }
 
+    /** Zaboravlja keširanog korisnika; sljedeći user() ponovo čita sesiju (koriste testovi). */
+    public function flush(): void
+    {
+        $this->user = null;
+        $this->resolved = false;
+    }
+
     public function logout(): void
     {
         $this->session->start();

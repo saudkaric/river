@@ -11,9 +11,20 @@ class SessionServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->singleton(Session::class, fn() => new Session(
-            $this->app->basePath('storage/sessions'),
-            str_starts_with((string) $this->app->make(Config::class)->get('app.url', ''), 'https://'),
-        ));
+        $this->app->singleton(Session::class, function () {
+            $config = $this->app->make(Config::class);
+
+            $secure = $config->get('session.secure');
+            $secure = $secure === null
+                ? str_starts_with((string) $config->get('app.url', ''), 'https://')
+                : (bool) $secure;
+
+            return new Session(
+                $this->app->basePath((string) $config->get('session.path', 'storage/sessions')),
+                $secure,
+                (int) $config->get('session.lifetime', 7200),
+                (string) $config->get('session.driver', 'file'),
+            );
+        });
     }
 }

@@ -32,6 +32,11 @@ class TestResponse
         return null;
     }
 
+    public function location(): ?string
+    {
+        return $this->header('Location');
+    }
+
     /** json('data.0.email') ili json() za cijeli odgovor */
     public function json(?string $path = null): mixed
     {
@@ -72,6 +77,22 @@ class TestResponse
     public function assertOk(): static        { return $this->assertStatus(200); }
     public function assertNoContent(): static { return $this->assertStatus(204); }
 
+    /** assertRedirect() => bilo koji redirect, assertRedirect('/login') => tačno na tu adresu */
+    public function assertRedirect(?string $to = null): static
+    {
+        Assert::assertContains(
+            $this->status(),
+            [301, 302, 303, 307, 308],
+            "Expected a redirect, got HTTP {$this->status()}. Body: " . $this->content()
+        );
+
+        if ($to !== null) {
+            Assert::assertSame($to, $this->location(), 'Redirect location mismatch.');
+        }
+
+        return $this;
+    }
+
     public function assertHeader(string $name, ?string $expected = null): static
     {
         $actual = $this->header($name);
@@ -88,6 +109,21 @@ class TestResponse
     public function assertHeaderMissing(string $name): static
     {
         Assert::assertNull($this->header($name), "Header [$name] should be missing.");
+
+        return $this;
+    }
+
+    /** Traži tekst u tijelu odgovora; $escape = true => tekst se prvo escape-uje kao u view-u ({{ }}). */
+    public function assertSee(string $text, bool $escape = true): static
+    {
+        Assert::assertStringContainsString($escape ? e($text) : $text, $this->content());
+
+        return $this;
+    }
+
+    public function assertDontSee(string $text, bool $escape = true): static
+    {
+        Assert::assertStringNotContainsString($escape ? e($text) : $text, $this->content());
 
         return $this;
     }

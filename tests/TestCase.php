@@ -8,10 +8,14 @@ use App\Models\User;
 use PHPUnit\Framework\TestCase as BaseTestCase;
 use River\Core\Application;
 use River\Core\Auth\ApiTokenManager;
+use River\Core\Auth\AuthManager;
 use River\Core\Cache\Store;
 use River\Core\Database\DB;
 use River\Core\Http\Request;
+use River\Core\Mail\Mailer;
+use River\Core\Session\Session;
 use RuntimeException;
+use Tests\Support\FakeMailer;
 use Tests\Support\TestResponse;
 
 abstract class TestCase extends BaseTestCase
@@ -63,6 +67,10 @@ abstract class TestCase extends BaseTestCase
 
     protected function call(string $method, string $uri, array $data = [], array $headers = []): TestResponse
     {
+        // svaki call je novi "request": flash podaci stare, a korisnik se ponovo čita iz sesije
+        $this->app->make(Session::class)->nextRequest();
+        $this->app->make(AuthManager::class)->flush();
+
         $query = [];
 
         if (str_contains($uri, '?')) {
@@ -77,7 +85,7 @@ abstract class TestCase extends BaseTestCase
             '/' . trim($uri, '/'),
             $isGet ? $data + $query : $query,
             $isGet ? [] : $data,
-            $headers + $this->defaultHeaders,
+            $headers + $this->defaultHeaders + ['Host' => 'river.test'],
         );
 
         return new TestResponse($this->app->handle($request));
@@ -110,6 +118,70 @@ abstract class TestCase extends BaseTestCase
         $this->defaultHeaders['Authorization'] = 'Bearer ' . $token;
 
         return $this;
+    }
+
+    // ---------- web (sesija, CSRF, redirecti) ----------
+
+    protected function get(string $uri, array $headers = []): TestResponse
+    {
+        return $this->call('GET', $uri, [], $headers);
+    }
+
+    /** Automatski dodaje CSRF token. Za test bez tokena koristi call('POST', ...). */
+    protected function post(string $uri, array $data = [], array $headers = []): TestResponse
+    {
+        return $this->call('POST', $uri, $data + ['_token' => $this->csrfToken()], $headers);
+    }
+
+    protected function put(string $uri, array $data = [], array $headers = []): TestResponse
+    {
+        return $this->call('PUT', $uri, $data + ['_token' => $this->csrfToken()], $headers);
+    }
+
+    protected function delete(string $uri, array $data = [], array $headers = []): TestResponse
+    {
+        return $this->call('DELETE', $uri, $data + ['_token' => $this->csrfToken()], $headers);
+    }
+
+    /** Sljedeći zahtjevi dolaze "sa te stranice" (Referer), pa validacijski redirect vraća na nju. */
+    protected function from(string $path): static
+    {
+        $this->defaultHeaders['Referer'] = 'http://river.test/' . ltrim($path, '/');
+
+        return $this;
+    }
+
+    /** Prijavljuje korisnika kroz sesiju (kao da se ulogovao u browseru). */
+    protected function loginAs(User $user): static
+    {
+        $this->app->make(AuthManager::class)->login($user);
+
+        return $this;
+    }
+
+    protected function csrfToken(): string
+    {
+        return $this->app->make(Session::class)->token();
+    }
+
+    protected function sessionStore(): Session
+    {
+        $session = $this->app->make(Session::class);
+        $session->start();
+
+        return $session;
+    }
+
+    protected function fakeMail(): FakeMailer
+    {
+        $fake = new FakeMailer(
+            $this->app->make(\River\Core\Config\Config::class),
+            $this->app->make(\River\Core\View\View::class),
+        );
+
+        $this->app->instance(Mailer::class, $fake);
+
+        return $fake;
     }
 
     // ---------- fabrike ----------
