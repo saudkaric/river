@@ -15,6 +15,12 @@ class ColumnDefinition
     public ?array $references = null;
     public ?string $onDelete = null;
 
+    /** Samo za Schema::table(): iza koje kolone se dodaje (MySQL). */
+    public ?string $after = null;
+
+    /** Samo za Schema::table(): mijenja postojeću kolonu umjesto dodavanja (MySQL). */
+    public bool $isChange = false;
+
     public function __construct(
         public readonly string $type,
         public readonly string $name,
@@ -69,6 +75,25 @@ class ColumnDefinition
     public function cascadeOnDelete(): static
     {
         $this->onDelete = 'cascade';
+
+        return $this;
+    }
+
+    /** Schema::table(): nova kolona ide iza zadate (samo MySQL, SQLite ignoriše). */
+    public function after(string $column): static
+    {
+        $this->after = $column;
+
+        return $this;
+    }
+
+    /**
+     * Schema::table(): mijenja kolonu. Definicija se ZAMJENJUJE u cijelosti,
+     * pa navedi sve što kolona treba imati (nullable, default...). Samo MySQL.
+     */
+    public function change(): static
+    {
+        $this->isChange = true;
 
         return $this;
     }

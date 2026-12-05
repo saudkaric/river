@@ -21,6 +21,38 @@ class Schema
         }
     }
 
+    /**
+     * Mijenja postojeću tabelu:
+     *
+     *   Schema::table('users', function (Blueprint $table) {
+     *       $table->string('phone', 30)->nullable()->after('email');
+     *       $table->renameColumn('name', 'full_name');
+     *       $table->dropColumn('legacy');
+     *       $table->unique('phone');
+     *   });
+     */
+    public static function table(string $table, Closure $callback): void
+    {
+        $connection = DB::connection();
+        $blueprint = new Blueprint($table, $connection->driver(), alter: true);
+
+        $callback($blueprint);
+
+        foreach ($blueprint->toSql() as $sql) {
+            $connection->statement($sql);
+        }
+    }
+
+    public static function rename(string $from, string $to): void
+    {
+        $connection = DB::connection();
+        $driver = $connection->driver();
+
+        $connection->statement(
+            'alter table ' . Blueprint::quote($from, $driver) . ' rename to ' . Blueprint::quote($to, $driver)
+        );
+    }
+
     public static function dropIfExists(string $table): void
     {
         $connection = DB::connection();
@@ -37,6 +69,17 @@ class Schema
             : "select count(*) as c from sqlite_master where type = 'table' and name = ?";
 
         return (int) ($connection->selectOne($sql, [$table])['c'] ?? 0) > 0;
+    }
+
+    public static function hasColumn(string $table, string $column): bool
+    {
+        $connection = DB::connection();
+
+        $sql = $connection->driver() === 'mysql'
+            ? 'select count(*) as c from information_schema.columns where table_schema = database() and table_name = ? and column_name = ?'
+            : 'select count(*) as c from pragma_table_info(?) where name = ?';
+
+        return (int) ($connection->selectOne($sql, [$table, $column])['c'] ?? 0) > 0;
     }
 
     /** Briše sve tabele (za migrate:fresh). */
