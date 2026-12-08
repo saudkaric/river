@@ -61,16 +61,24 @@ class HasMany extends Relation
         }
     }
 
+    /** Jedan upit: select fk, count(*) ... group by fk (broji samo ono što related model "vidi", npr. bez soft deleted). */
     public function eagerCounts(array $models): array
     {
         $keys = $this->keys($models, $this->localKey);
 
-        $counts = $keys === []
+        $rows = $keys === []
             ? []
-            : array_count_values(array_map(
-                'strval',
-                $this->relatedClass::query()->whereIn($this->foreignKey, $keys)->pluck($this->foreignKey)
-            ));
+            : $this->relatedClass::query()->toBase()
+                ->select($this->foreignKey, 'count(*) as aggregate')
+                ->whereIn($this->foreignKey, $keys)
+                ->groupBy($this->foreignKey)
+                ->get();
+
+        $counts = [];
+
+        foreach ($rows as $row) {
+            $counts[(string) $row[$this->foreignKey]] = (int) $row['aggregate'];
+        }
 
         return array_map(
             fn(Model $model) => $counts[(string) $model->getRawAttribute($this->localKey)] ?? 0,

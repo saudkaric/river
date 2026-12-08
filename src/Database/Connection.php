@@ -100,7 +100,17 @@ class Connection
         $bindings = array_map(fn($v) => is_bool($v) ? (int) $v : $v, array_values($bindings));
 
         $stmt = $this->pdo()->prepare($sql);
-        $stmt->execute($bindings);
+
+        // int kao PARAM_INT: inače se sve šalje kao string, a `count(*) > '1'` na SQLite-u poredi tekst sa brojem
+        foreach ($bindings as $i => $value) {
+            $stmt->bindValue($i + 1, $value, match (true) {
+                is_int($value)  => PDO::PARAM_INT,
+                $value === null => PDO::PARAM_NULL,
+                default         => PDO::PARAM_STR,
+            });
+        }
+
+        $stmt->execute();
 
         return $stmt;
     }

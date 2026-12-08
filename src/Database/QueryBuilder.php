@@ -6,6 +6,7 @@ namespace River\Core\Database;
 
 use Closure;
 use InvalidArgumentException;
+use LogicException;
 use River\Core\Pagination\Paginator;
 
 class QueryBuilder
@@ -15,6 +16,8 @@ class QueryBuilder
     private array $columns = ['*'];
     private array $joins = [];
     private array $wheres = [];
+    private array $groups = [];
+    private array $havings = [];
     private array $orders = [];
     private ?int $limit = null;
     private ?int $offset = null;
@@ -101,6 +104,36 @@ class QueryBuilder
         }
 
         return $this->addNull($column, $not, 'and');
+    }
+
+    /** groupBy('user_id') ili groupBy('user_id', 'status') */
+    public function groupBy(string ...$columns): static
+    {
+        array_push($this->groups, ...$columns);
+
+        return $this;
+    }
+
+    /**
+     * having('posts_count', '>', 1) ili having('count(*)', '>=', 3); alias iz select-a ili agregat
+     * (count, sum, avg, min, max). Dvije vrijednosti znače "=".
+     */
+    public function having(string $column, mixed $operator = null, mixed $value = null): static
+    {
+        if (func_num_args() === 2) {
+            [$value, $operator] = [$operator, '='];
+        }
+
+        return $this->addHaving($column, $operator, $value, 'and');
+    }
+
+    public function orHaving(string $column, mixed $operator = null, mixed $value = null): static
+    {
+        if (func_num_args() === 2) {
+            [$value, $operator] = [$operator, '='];
+        }
+
+        return $this->addHaving($column, $operator, $value, 'or');
     }
 
     public function orderBy(string $column, string $direction = 'asc'): static
@@ -301,6 +334,25 @@ class QueryBuilder
         return $this;
     }
 
+    private function addHaving(string $column, mixed $operator, mixed $value, string $boolean): static
+    {
+        $operator = strtolower((string) $operator);
+
+        if (!in_array($operator, self::OPERATORS, true)) {
+            throw new InvalidArgumentException("Invalid operator [$operator].");
+        }
+
+        if ($value === null) {
+            throw new InvalidArgumentException('having() does not support null values.');
+        }
+
+        $this->wrap($column);   // odmah odbij nevažeći identifikator
+
+        $this->havings[] = compact('column', 'operator', 'value', 'boolean');
+
+        return $this;
+    }
+
     private function addNull(string $column, bool $not, string $boolean): static
     {
         $this->wheres[] = ['type' => 'null', 'column' => $column, 'not' => $not, 'boolean' => $boolean];
@@ -310,6 +362,14 @@ class QueryBuilder
 
     private function runAggregate(string $function, string $column): mixed
     {
+        if ($this->groups !== [] || $this->havings !== []) {
+            if ($function !== 'count') {
+                throw new LogicException("$function() cannot be combined with groupBy()/having().");
+            }
+
+            return $this->countGroups();
+        }
+
         $clone = clone $this;
         $clone->aggregate = $function . '(' . $this->wrap($column) . ') as aggregate';
         $clone->orders = [];
@@ -318,6 +378,24 @@ class QueryBuilder
         $row = $this->connection->selectOne($clone->compileSelect($bindings), $bindings);
 
         return $row['aggregate'] ?? null;
+    }
+
+    /** count() nad grupisanim upitom = broj grupa (podupit), pa radi i paginate(). */
+    private function countGroups(): int
+    {
+        $inner = clone $this;
+        $inner->orders = [];
+        $inner->limit = null;
+        $inner->offset = null;
+
+        if ($inner->columns === ['*'] && $inner->groups !== []) {
+            $inner->columns = $inner->groups;
+        }
+
+        $bindings = [];
+        $sql = 'select count(*) as aggregate from (' . $inner->compileSelect($bindings) . ') as ' . $this->wrap('grouped');
+
+        return (int) ($this->connection->selectOne($sql, $bindings)['aggregate'] ?? 0);
     }
 
     private function compileSelect(array &$bindings): string
@@ -332,6 +410,21 @@ class QueryBuilder
         }
 
         $sql .= $this->whereSql($bindings);
+
+        if ($this->groups) {
+            $sql .= ' group by ' . implode(', ', array_map(fn($c) => $this->wrap($c), $this->groups));
+        }
+
+        if ($this->havings) {
+            $parts = [];
+
+            foreach ($this->havings as $h) {
+                $parts[] = ($parts ? $h['boolean'] . ' ' : '') . $this->wrap($h['column']) . ' ' . $h['operator'] . ' ?';
+                $bindings[] = $h['value'];
+            }
+
+            $sql .= ' having ' . implode(' ', $parts);
+        }
 
         if ($this->orders) {
             $sql .= ' order by ' . implode(', ', array_map(
@@ -413,6 +506,13 @@ class QueryBuilder
     {
         if ($value === '*') {
             return '*';
+        }
+
+        // agregati: count(*), sum(price) as total... (samo ove funkcije, argument je kolona ili *)
+        if (preg_match('/^(count|sum|avg|min|max)\(\s*(\*|[A-Za-z_][A-Za-z0-9_.]*)\s*\)(?:\s+as\s+([A-Za-z_]\w*))?$/i', $value, $m)) {
+            $sql = strtolower($m[1]) . '(' . ($m[2] === '*' ? '*' : $this->wrap($m[2])) . ')';
+
+            return ($m[3] ?? '') !== '' ? $sql . ' as ' . $this->wrap($m[3]) : $sql;
         }
 
         if (preg_match('/^(.+?)\s+as\s+(\w+)$/i', $value, $m)) {

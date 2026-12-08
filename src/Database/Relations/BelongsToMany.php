@@ -86,27 +86,29 @@ class BelongsToMany extends Relation
         }
     }
 
+    /** Jedan upit: pivot join related, group by pivot kolonu roditelja (related soft delete scope ostaje). */
     public function eagerCounts(array $models): array
     {
         $keys = $this->keys($models, $this->parentKey);
 
-        $pivotRows = $keys === []
-            ? []
-            : DB::table($this->pivotTable)->whereIn($this->foreignPivotKey, $keys)->get();
+        $rows = [];
 
-        $relatedIds = array_values(array_unique(array_column($pivotRows, $this->relatedPivotKey)));
+        if ($keys !== []) {
+            $pivot = $this->pivotTable;
+            $relatedTable = (new $this->relatedClass())->table();
 
-        // broje se samo ono što related model zaista "vidi" (npr. bez soft deleted redova)
-        $existing = $relatedIds === []
-            ? []
-            : array_flip(array_map('strval', $this->relatedClass::query()->whereIn($this->relatedKey, $relatedIds)->pluck($this->relatedKey)));
+            $rows = $this->relatedClass::query()->toBase()
+                ->join($pivot, "$pivot.{$this->relatedPivotKey}", '=', "$relatedTable.{$this->relatedKey}")
+                ->select("$pivot.{$this->foreignPivotKey} as parent_key", 'count(*) as aggregate')
+                ->whereIn("$pivot.{$this->foreignPivotKey}", $keys)
+                ->groupBy("$pivot.{$this->foreignPivotKey}")
+                ->get();
+        }
 
         $counts = [];
-        foreach ($pivotRows as $row) {
-            if (isset($existing[(string) $row[$this->relatedPivotKey]])) {
-                $parent = (string) $row[$this->foreignPivotKey];
-                $counts[$parent] = ($counts[$parent] ?? 0) + 1;
-            }
+
+        foreach ($rows as $row) {
+            $counts[(string) $row['parent_key']] = (int) $row['aggregate'];
         }
 
         return array_map(

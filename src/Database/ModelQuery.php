@@ -12,7 +12,7 @@ class ModelQuery
     /** Metode koje samo grade upit; sve ostalo se izvršava i prolazi kroz soft delete scope. */
     private const CHAIN = [
         'select', 'join', 'leftJoin', 'where', 'orWhere', 'whereIn', 'whereNotIn',
-        'whereNull', 'whereNotNull', 'orderBy', 'latest', 'limit', 'offset',
+        'whereNull', 'whereNotNull', 'orderBy', 'latest', 'limit', 'offset', 'groupBy', 'having', 'orHaving',
     ];
 
     private QueryBuilder $builder;
@@ -95,6 +95,12 @@ class ModelQuery
         }
 
         return $builder;
+    }
+
+    /** Sirovi QueryBuilder (redovi kao nizovi, ne modeli) sa soft delete scope-om; za agregate i withCount. */
+    public function toBase(): QueryBuilder
+    {
+        return $this->scoped();
     }
 
     /** Za soft delete modele: označi redove kao obrisane. Inače pravo brisanje. */
