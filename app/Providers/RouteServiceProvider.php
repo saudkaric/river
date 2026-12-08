@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Middleware\TimerMiddleware;
+use River\Core\Middleware\HandleCors;
 use River\Core\Middleware\StartSession;
 use River\Core\Middleware\ThrottleRequests;
 use River\Core\Middleware\VerifyCsrfToken;
@@ -15,7 +16,8 @@ class RouteServiceProvider extends ServiceProvider
 {
     public function boot(): void
     {
-        // globalno za sve
+        // globalno za sve (CORS mora prvi: odgovara na preflight prije rutiranja)
+        $this->app->middleware(HandleCors::class);
         $this->app->middleware(TimerMiddleware::class);
 
         Route::setRouter($this->app->router());
