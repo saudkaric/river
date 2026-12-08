@@ -12,6 +12,7 @@
 .idea
 .vscode
 /storage/testing
+/storage/config.cache.php
 .phpunit.cache
 .phpunit.result.cache
 .lerd.yaml

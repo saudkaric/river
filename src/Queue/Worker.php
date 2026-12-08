@@ -6,12 +6,16 @@ namespace River\Core\Queue;
 
 use Closure;
 use PDOException;
+use River\Core\Cache\Store;
 use River\Core\Container\Container;
 use River\Core\Database\DB;
 use Throwable;
 
 class Worker
 {
+    /** php craft queue:restart postavlja ovaj ključ; worker ga provjerava i izlazi kad se promijeni. */
+    public const RESTART_KEY = 'river:queue:restart';
+
     private bool $quit = false;
 
     public function __construct(
@@ -38,10 +42,15 @@ class Worker
         $this->quit = false;
         $signals = $this->listenForSignals();
         $started = time();
+        $restartedAt = $this->restartSignal();
         $processed = 0;
 
         try {
             while (!$this->quit) {
+                if ($this->restartSignal() !== $restartedAt) {
+                    break;
+                }
+
                 try {
                     $ran = $this->runNextJob($connection, $queues, $report);
                 } catch (PDOException $e) {
@@ -190,6 +199,11 @@ class Worker
         logger()->error('Job failed', ['job' => $reserved->name(), 'attempts' => $reserved->attempts, 'exception' => $e->getMessage()]);
 
         $this->report($report, 'failed', $reserved->name(), ['attempt' => $reserved->attempts, 'exception' => $e]);
+    }
+
+    private function restartSignal(): mixed
+    {
+        return $this->container->make(Store::class)->get(self::RESTART_KEY);
     }
 
     private function report(?Closure $report, string $status, string $name, array $info): void

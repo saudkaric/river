@@ -29,6 +29,9 @@ abstract class TestCase extends BaseTestCase
 
     protected array $defaultHeaders = [];
 
+    /** $_SERVER vrijednosti za Request (npr. ['REMOTE_ADDR' => '10.0.0.1']). */
+    protected array $server = [];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -88,6 +91,7 @@ abstract class TestCase extends BaseTestCase
             $isGet ? $data + $query : $query,
             $isGet ? [] : $data,
             $headers + $this->defaultHeaders + ['Host' => 'river.test'],
+            $this->server,
         );
 
         return new TestResponse($this->app->handle($request));

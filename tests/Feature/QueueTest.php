@@ -111,6 +111,14 @@ class QueueDependencyJob extends Job
     }
 }
 
+class QueueRestartingJob extends Job
+{
+    public function handle(): void
+    {
+        app(\River\Core\Cache\Store::class)->put(Worker::RESTART_KEY, 'deploy');
+    }
+}
+
 class QueueClosureJob extends Job
 {
     public $callback;
@@ -660,6 +668,21 @@ class QueueTest extends TestCase
         $mail->assertSent(WelcomeMail::class, 'retry@test.dev');
         $this->assertSame(0, $this->jobCount());
         $this->assertSame(0, $this->failedCount());
+    }
+
+    // ---------- restart ----------
+
+    public function testWorkerExitsAfterQueueRestartSignal(): void
+    {
+        dispatch(new QueueRestartingJob());
+        dispatch(new QueueTestJob('after-restart'));
+
+        // max_time je samo sigurnosna kočnica da test ne visi ako signal ne radi
+        $processed = $this->worker()->work('database', ['default'], ['sleep' => 0, 'memory' => 0, 'max_time' => 5]);
+
+        $this->assertSame(1, $processed, 'worker je izašao nakon joba koji je poslao signal');
+        $this->assertSame(1, $this->jobCount(), 'drugi job čeka novi worker');
+        $this->assertNotContains('ran:after-restart', QueueTestRecorder::$log);
     }
 
     // ---------- fake ----------

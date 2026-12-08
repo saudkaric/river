@@ -58,8 +58,11 @@ class Application extends Container
         $this->instance(Router::class, new Router($this));
 
         Env::load($this->basePath('.env'));
-        $config = Config::fromDirectory($this->basePath('config'));
+        $cached = $this->configCachePath();
+        $config = is_file($cached) ? new Config(require $cached) : Config::fromDirectory($this->basePath('config'));
         $this->instance(Config::class, $config);
+
+        Request::trustProxies((string) $config->get('app.trusted_proxies', ''));
 
         $handler = new Handler($this);
         $this->instance(Handler::class, $handler);
@@ -75,6 +78,12 @@ class Application extends Container
     public static function getInstance(): self
     {
         return self::$instance;
+    }
+
+    /** php craft config:cache upisuje sve config/ fajlove ovdje; CONFIG_CACHE_PATH je za testove. */
+    public function configCachePath(): string
+    {
+        return $this->basePath((string) Env::get('CONFIG_CACHE_PATH', 'storage/config.cache.php'));
     }
 
     public function basePath(string $path = ''): string

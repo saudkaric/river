@@ -29,6 +29,11 @@ use River\Core\Console\Commands\QueueForgetCommand;
 use River\Core\Console\Commands\QueueFlushCommand;
 use River\Core\Console\Commands\QueueClearCommand;
 use River\Core\Console\Commands\MakeJobCommand;
+use River\Core\Console\Commands\ConfigCacheCommand;
+use River\Core\Console\Commands\ConfigClearCommand;
+use River\Core\Console\Commands\OptimizeCommand;
+use River\Core\Console\Commands\OptimizeClearCommand;
+use River\Core\Console\Commands\QueueRestartCommand;
 
 class Kernel
 {
@@ -56,6 +61,11 @@ class Kernel
         QueueFlushCommand::class,
         QueueClearCommand::class,
         MakeJobCommand::class,
+        ConfigCacheCommand::class,
+        ConfigClearCommand::class,
+        OptimizeCommand::class,
+        OptimizeClearCommand::class,
+        QueueRestartCommand::class,
     ];
 
     /** @var array<string, Command> */

@@ -10,12 +10,16 @@ class Request
 {
     private array $routeParams = [];
 
+    /** @var string[] IP adrese, CIDR rasponi ili "*" kojima vjerujemo da šalju ispravan X-Forwarded-* */
+    private static array $trustedProxies = [];
+
     public function __construct(
         private string $method,
         private string $uri,
         private array $query = [],
         private array $body = [],
         private array $headers = [],
+        private array $server = [],
     ) {}
 
     public static function capture(): static
@@ -40,7 +44,7 @@ class Request
             }
         }
 
-        return new static($method, '/' . trim($uri, '/'), $_GET, $body, getallheaders() ?: []);
+        return new static($method, '/' . trim($uri, '/'), $_GET, $body, getallheaders() ?: [], $_SERVER);
     }
 
     public function method(): string  { return $this->method; }
@@ -48,9 +52,115 @@ class Request
     public function body(): array     { return $this->body; }
     public function headers(): array  { return $this->headers; }
 
+    /**
+     * Adresa klijenta. X-Forwarded-For se uvažava samo ako zahtjev dolazi sa proxyja kojem vjerujemo
+     * (TRUSTED_PROXIES), i to zdesna: prva adresa koja nije naš proxy je klijent, pa lažni unosi
+     * koje klijent dopiše slijeva ne mogu zaobići rate limiting.
+     */
     public function ip(): string
     {
-        return (string) ($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0');
+        $remote = (string) ($this->server['REMOTE_ADDR'] ?? '0.0.0.0');
+
+        if (!self::isTrustedProxy($remote)) {
+            return $remote;
+        }
+
+        $forwarded = $this->header('X-Forwarded-For');
+
+        if (!is_string($forwarded) || trim($forwarded) === '') {
+            return $remote;
+        }
+
+        $chain = array_map('trim', explode(',', $forwarded));
+
+        foreach (array_reverse($chain) as $candidate) {
+            if (filter_var($candidate, FILTER_VALIDATE_IP) === false) {
+                return $remote;
+            }
+
+            if (!self::isTrustedProxy($candidate)) {
+                return $candidate;
+            }
+        }
+
+        return $chain[0];   // u lancu su samo naši proxyji
+    }
+
+    public function isSecure(): bool
+    {
+        $https = strtolower((string) ($this->server['HTTPS'] ?? ''));
+
+        if ($https !== '' && $https !== 'off') {
+            return true;
+        }
+
+        if (!self::isTrustedProxy((string) ($this->server['REMOTE_ADDR'] ?? ''))) {
+            return false;
+        }
+
+        $proto = strtolower(trim(explode(',', (string) $this->header('X-Forwarded-Proto', ''))[0]));
+
+        return $proto === 'https';
+    }
+
+    public function scheme(): string
+    {
+        return $this->isSecure() ? 'https' : 'http';
+    }
+
+    /** trustProxies('10.0.0.0/8, 192.168.1.5') ili trustProxies(['10.0.0.1']); '*' = svi (samo ako je app dostupna isključivo preko proxyja). */
+    public static function trustProxies(array|string $proxies): void
+    {
+        if (is_string($proxies)) {
+            $proxies = explode(',', $proxies);
+        }
+
+        self::$trustedProxies = array_values(array_filter(array_map('trim', $proxies), fn($p) => $p !== ''));
+    }
+
+    private static function isTrustedProxy(string $ip): bool
+    {
+        foreach (self::$trustedProxies as $proxy) {
+            if ($proxy === '*' || $proxy === $ip || (str_contains($proxy, '/') && self::inCidr($ip, $proxy))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static function inCidr(string $ip, string $cidr): bool
+    {
+        [$subnet, $bits] = explode('/', $cidr, 2);
+
+        $ipBin = @inet_pton($ip);
+        $subnetBin = @inet_pton($subnet);
+
+        if ($ipBin === false || $subnetBin === false || strlen($ipBin) !== strlen($subnetBin) || !ctype_digit($bits)) {
+            return false;
+        }
+
+        $bits = (int) $bits;
+
+        if ($bits > strlen($ipBin) * 8) {
+            return false;
+        }
+
+        $bytes = intdiv($bits, 8);
+
+        if ($bytes > 0 && substr($ipBin, 0, $bytes) !== substr($subnetBin, 0, $bytes)) {
+            return false;
+        }
+
+        $rest = $bits % 8;
+
+        if ($rest === 0) {
+            return true;
+        }
+
+        $mask = (0xFF << (8 - $rest)) & 0xFF;
+
+        return (ord($ipBin[$bytes]) & $mask) === (ord($subnetBin[$bytes]) & $mask);
     }
 
     public function query(?string $key = null, mixed $default = null): mixed
