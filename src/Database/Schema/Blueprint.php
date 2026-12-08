@@ -62,6 +62,17 @@ class Blueprint
         $this->timestamp('updated_at')->nullable();
     }
 
+    /** nullable timestamp deleted_at, za modele sa SoftDeletes */
+    public function softDeletes(string $column = 'deleted_at'): ColumnDefinition
+    {
+        return $this->timestamp($column)->nullable();
+    }
+
+    public function dropSoftDeletes(string $column = 'deleted_at'): static
+    {
+        return $this->dropColumn($column);
+    }
+
     // ---------- indeksi (rade i u create i u table) ----------
 
     /** index('email'), index(['a', 'b']), index('email', 'moj_indeks') */

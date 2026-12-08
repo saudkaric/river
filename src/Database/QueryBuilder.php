@@ -87,6 +87,22 @@ class QueryBuilder
         return $this->addNull($column, true, 'and');
     }
 
+    /**
+     * Dosadašnji where-ovi idu u zagradu, pa se na njih AND-uje uslov na koloni
+     * (koristi ga soft delete scope, da orWhere ne "iscuri" izvan scope-a).
+     */
+    public function andScope(string $column, bool $not = false): static
+    {
+        if ($this->wheres !== []) {
+            $nested = new static($this->connection, $this->table);
+            $nested->wheres = $this->wheres;
+
+            $this->wheres = [['type' => 'nested', 'query' => $nested, 'boolean' => 'and']];
+        }
+
+        return $this->addNull($column, $not, 'and');
+    }
+
     public function orderBy(string $column, string $direction = 'asc'): static
     {
         $direction = strtolower($direction);
