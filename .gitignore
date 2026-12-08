@@ -14,3 +14,4 @@
 /storage/testing
 .phpunit.cache
 .phpunit.result.cache
+.lerd.yaml

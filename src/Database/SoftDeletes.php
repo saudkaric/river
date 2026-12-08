@@ -9,15 +9,18 @@ namespace River\Core\Database;
  *
  *   class Post extends Model { use SoftDeletes; }
  *
- *   $post->delete();            // samo upiše deleted_at
+ *   $post->delete();            // samo upiše deleted_at (events: deleting, deleted)
  *   Post::all();                // ne vraća obrisane
  *   Post::withTrashed()->get(); // sve
  *   Post::onlyTrashed()->get(); // samo obrisane
- *   $post->restore();
- *   $post->forceDelete();       // pravo brisanje
+ *   $post->restore();           // events: restoring, restored
+ *   $post->forceDelete();       // pravo brisanje (events: deleting, deleted)
  */
 trait SoftDeletes
 {
+    public static function restoring(mixed $listener): void { static::registerModelEvent('restoring', $listener); }
+    public static function restored(mixed $listener): void  { static::registerModelEvent('restored', $listener); }
+
     public function getDeletedAtColumn(): string
     {
         return 'deleted_at';
@@ -34,9 +37,15 @@ trait SoftDeletes
             return false;
         }
 
-        $this->attributes[$this->getDeletedAtColumn()] = date('Y-m-d H:i:s');
+        if (!$this->fireModelEvent('deleting')) {
+            return false;
+        }
 
-        return $this->save();
+        $this->writeDeletedAt(date('Y-m-d H:i:s'));
+
+        $this->fireModelEvent('deleted');
+
+        return true;
     }
 
     public function restore(): bool
@@ -45,14 +54,38 @@ trait SoftDeletes
             return false;
         }
 
-        $this->attributes[$this->getDeletedAtColumn()] = null;
+        if (!$this->fireModelEvent('restoring')) {
+            return false;
+        }
 
-        return $this->save();
+        $this->writeDeletedAt(null);
+
+        $this->fireModelEvent('restored');
+
+        return true;
     }
 
     /** Pravo brisanje iz baze. */
     public function forceDelete(): bool
     {
         return parent::delete();
+    }
+
+    /** Upisuje samo deleted_at (i updated_at) direktno; ostale nesnimljene izmjene ostaju izmjene. */
+    private function writeDeletedAt(?string $value): void
+    {
+        $values = [$this->getDeletedAtColumn() => $value];
+
+        if ($this->timestamps) {
+            $values['updated_at'] = date('Y-m-d H:i:s');
+        }
+
+        DB::table($this->table())
+            ->where($this->primaryKey, $this->attributes[$this->primaryKey])
+            ->update($values);
+
+        foreach ($values as $key => $v) {
+            $this->attributes[$key] = $this->original[$key] = $v;
+        }
     }
 }

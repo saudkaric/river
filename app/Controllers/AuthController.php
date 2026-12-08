@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Events\UserRegistered;
 use App\Models\User;
 use River\Core\Auth\Auth;
 use River\Core\Http\Request;
@@ -64,6 +65,8 @@ class AuthController
         ]);
 
         Auth::login($user);
+
+        event(new UserRegistered($user));
 
         return redirect('/dashboard');
     }

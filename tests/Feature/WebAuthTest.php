@@ -4,13 +4,26 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Events\UserRegistered;
+use App\Mail\WelcomeMail;
 use App\Models\User;
 use River\Core\Database\DB;
+use RuntimeException;
+use Tests\Support\FakeMailer;
 use Tests\TestCase;
 
 class WebAuthTest extends TestCase
 {
     protected bool $useDatabase = true;
+
+    private FakeMailer $mail;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->mail = $this->fakeMail();
+    }
 
     // ---------- gosti ----------
 
@@ -165,6 +178,59 @@ class WebAuthTest extends TestCase
         // odmah je prijavljen
         $this->assertEquals($user->id, $this->sessionStore()->get('_auth_id'));
         $this->get('/dashboard')->assertOk();
+    }
+
+    public function testRegistrationSendsWelcomeMail(): void
+    {
+        $this->post('/register', [
+            'name'                  => 'Mail Person',
+            'email'                 => 'welcome@test.dev',
+            'password'              => 'secret-pass-1',
+            'password_confirmation' => 'secret-pass-1',
+        ])->assertRedirect('/dashboard');
+
+        $this->mail->assertSent(WelcomeMail::class, 'welcome@test.dev');
+    }
+
+    public function testRegistrationDispatchesUserRegisteredEvent(): void
+    {
+        $events = $this->fakeEvents([UserRegistered::class]);
+
+        $this->post('/register', [
+            'name'                  => 'Event Person',
+            'email'                 => 'event@test.dev',
+            'password'              => 'secret-pass-1',
+            'password_confirmation' => 'secret-pass-1',
+        ])->assertRedirect('/dashboard');
+
+        $events->assertDispatched(UserRegistered::class, fn(UserRegistered $e) => $e->user->email === 'event@test.dev');
+        $this->assertSame([], $this->mail->sent);   // listener se nije izvršio
+    }
+
+    public function testRegistrationSurvivesMailerFailure(): void
+    {
+        $this->mail->failWith = new RuntimeException('smtp down');
+
+        $this->post('/register', [
+            'name'                  => 'Resilient',
+            'email'                 => 'resilient@test.dev',
+            'password'              => 'secret-pass-1',
+            'password_confirmation' => 'secret-pass-1',
+        ])->assertRedirect('/dashboard');
+
+        $this->assertNotNull(User::where('email', 'resilient@test.dev')->first());
+    }
+
+    public function testFailedRegistrationSendsNoMail(): void
+    {
+        $this->post('/register', [
+            'name'                  => 'Bad',
+            'email'                 => 'not-an-email',
+            'password'              => 'x',
+            'password_confirmation' => 'y',
+        ]);
+
+        $this->assertSame([], $this->mail->sent);
     }
 
     public function testRegistrationRejectsDuplicateEmail(): void

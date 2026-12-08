@@ -15,6 +15,7 @@ use River\Core\Http\Request;
 use River\Core\Mail\Mailer;
 use River\Core\Session\Session;
 use RuntimeException;
+use Tests\Support\FakeDispatcher;
 use Tests\Support\FakeMailer;
 use Tests\Support\TestResponse;
 
@@ -180,6 +181,20 @@ abstract class TestCase extends BaseTestCase
         );
 
         $this->app->instance(Mailer::class, $fake);
+
+        return $fake;
+    }
+
+    /** Hvata događaje umjesto da ih izvršava. $only = samo ti su "fake", ostali rade normalno. */
+    protected function fakeEvents(array $only = []): FakeDispatcher
+    {
+        $fake = new FakeDispatcher(
+            $this->app,
+            $this->app->make(\River\Core\Events\Dispatcher::class),
+            $only,
+        );
+
+        $this->app->instance(\River\Core\Events\Dispatcher::class, $fake);
 
         return $fake;
     }

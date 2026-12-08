@@ -12,6 +12,7 @@ use River\Core\Database\Relations\BelongsToMany;
 use River\Core\Database\Relations\HasMany;
 use River\Core\Database\Relations\HasOne;
 use River\Core\Database\Relations\Relation;
+use River\Core\Events\Dispatcher;
 use River\Core\Exceptions\HttpException;
 use River\Core\Routing\RouteBindable;
 
@@ -37,6 +38,11 @@ abstract class Model implements JsonSerializable, RouteBindable
     protected array $original = [];
     protected array $relations = [];
     protected bool $exists = false;
+
+    /** Šta je promijenjeno pri posljednjem save() (vidljivo u updated/created listenerima). */
+    protected array $changes = [];
+
+    private const MODEL_EVENTS = ['saving', 'saved', 'creating', 'created', 'updating', 'updated', 'deleting', 'deleted'];
 
     public function __construct(array $attributes = [])
     {
@@ -154,23 +160,40 @@ abstract class Model implements JsonSerializable, RouteBindable
 
     public function save(): bool
     {
+        if (!$this->fireModelEvent('saving')) {
+            return false;
+        }
+
         $now = date('Y-m-d H:i:s');
 
         if ($this->exists) {
-            $dirty = $this->getDirty();
+            if ($this->getDirty() !== []) {
+                if (!$this->fireModelEvent('updating')) {
+                    return false;
+                }
 
-            if ($dirty === []) {
-                return true;
+                $dirty = $this->getDirty();   // listeneri su mogli promijeniti atribute
+
+                if ($dirty !== []) {
+                    if ($this->timestamps) {
+                        $dirty['updated_at'] = $this->attributes['updated_at'] = $now;
+                    }
+
+                    DB::table($this->table())
+                        ->where($this->primaryKey, $this->attributes[$this->primaryKey])
+                        ->update($dirty);
+
+                    $this->changes = $dirty;
+                    $this->original = $this->attributes;
+
+                    $this->fireModelEvent('updated');
+                }
             }
-
-            if ($this->timestamps) {
-                $dirty['updated_at'] = $this->attributes['updated_at'] = $now;
-            }
-
-            DB::table($this->table())
-                ->where($this->primaryKey, $this->attributes[$this->primaryKey])
-                ->update($dirty);
         } else {
+            if (!$this->fireModelEvent('creating')) {
+                return false;
+            }
+
             if ($this->timestamps) {
                 $this->attributes['created_at'] ??= $now;
                 $this->attributes['updated_at'] ??= $now;
@@ -180,9 +203,13 @@ abstract class Model implements JsonSerializable, RouteBindable
 
             $this->attributes[$this->primaryKey] ??= $id;
             $this->exists = true;
+            $this->changes = $this->attributes;
+            $this->original = $this->attributes;
+
+            $this->fireModelEvent('created');
         }
 
-        $this->original = $this->attributes;
+        $this->fireModelEvent('saved');
 
         return true;
     }
@@ -198,8 +225,14 @@ abstract class Model implements JsonSerializable, RouteBindable
             return false;
         }
 
+        if (!$this->fireModelEvent('deleting')) {
+            return false;
+        }
+
         DB::table($this->table())->where($this->primaryKey, $this->attributes[$this->primaryKey])->delete();
         $this->exists = false;
+
+        $this->fireModelEvent('deleted');
 
         return true;
     }
@@ -215,6 +248,63 @@ abstract class Model implements JsonSerializable, RouteBindable
         }
 
         return $dirty;
+    }
+
+    // ---------- events ----------
+
+    public static function modelEventName(string $event): string
+    {
+        return 'model.' . $event . ':' . static::class;
+    }
+
+    /** false iz listenera (saving, creating, updating, deleting...) otkazuje operaciju. */
+    protected function fireModelEvent(string $event): bool
+    {
+        $responses = app(Dispatcher::class)->dispatch(static::modelEventName($event), [$this]);
+
+        return !in_array(false, $responses, true);
+    }
+
+    public static function registerModelEvent(string $event, mixed $listener): void
+    {
+        app(Dispatcher::class)->listen(static::modelEventName($event), $listener);
+    }
+
+    public static function saving(mixed $listener): void   { static::registerModelEvent('saving', $listener); }
+    public static function saved(mixed $listener): void    { static::registerModelEvent('saved', $listener); }
+    public static function creating(mixed $listener): void { static::registerModelEvent('creating', $listener); }
+    public static function created(mixed $listener): void  { static::registerModelEvent('created', $listener); }
+    public static function updating(mixed $listener): void { static::registerModelEvent('updating', $listener); }
+    public static function updated(mixed $listener): void  { static::registerModelEvent('updated', $listener); }
+    public static function deleting(mixed $listener): void { static::registerModelEvent('deleting', $listener); }
+    public static function deleted(mixed $listener): void  { static::registerModelEvent('deleted', $listener); }
+
+    /** Observer: objekat ili klasa čije se metode zovu kao eventi (creating, updated, restored...). */
+    public static function observe(string|object $observer): void
+    {
+        $observer = is_string($observer) ? app()->make($observer) : $observer;
+
+        $events = self::MODEL_EVENTS;
+
+        if (method_exists(static::class, 'getDeletedAtColumn')) {
+            array_push($events, 'restoring', 'restored');
+        }
+
+        foreach ($events as $event) {
+            if (method_exists($observer, $event)) {
+                static::registerModelEvent($event, [$observer, $event]);
+            }
+        }
+    }
+
+    public function getChanges(): array
+    {
+        return $this->changes;
+    }
+
+    public function wasChanged(?string $key = null): bool
+    {
+        return $key === null ? $this->changes !== [] : array_key_exists($key, $this->changes);
     }
 
     // ---------- attributes ----------

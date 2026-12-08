@@ -13,6 +13,7 @@ use River\Core\Auth\AuthManager;
 use River\Core\Routing\Router;
 use River\Core\Log\Logger;
 use River\Core\Cache\Store;
+use River\Core\Events\Dispatcher;
 
 if (!function_exists('app')) {
     function app(?string $abstract = null, array $params = []): mixed
@@ -208,5 +209,13 @@ if (!function_exists('cache')) {
         $store = app(Store::class);
 
         return $key === null ? $store : $store->get($key, $default);
+    }
+}
+
+if (!function_exists('event')) {
+    /** event(new UserRegistered($user)) ili event('user.deleted', [$id]) */
+    function event(string|object $event, array $payload = []): array
+    {
+        return app(Dispatcher::class)->dispatch($event, $payload);
     }
 }

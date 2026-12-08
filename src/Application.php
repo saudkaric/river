@@ -14,6 +14,7 @@ use River\Core\Middleware\Pipeline;
 use River\Core\Providers\AuthServiceProvider;
 use River\Core\Providers\CacheServiceProvider;
 use River\Core\Providers\DatabaseServiceProvider;
+use River\Core\Providers\EventServiceProvider;
 use River\Core\Providers\LogServiceProvider;
 use River\Core\Providers\MailServiceProvider;
 use River\Core\Providers\ServiceProvider;
@@ -26,6 +27,7 @@ use Throwable;
 class Application extends Container
 {
     private const CORE_PROVIDERS = [
+        EventServiceProvider::class,
         CacheServiceProvider::class,
         DatabaseServiceProvider::class,
         SessionServiceProvider::class,

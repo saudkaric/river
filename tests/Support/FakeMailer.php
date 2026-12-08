@@ -14,8 +14,15 @@ class FakeMailer extends Mailer
     /** @var array<int, array{to: array<int, array{0: string, 1: ?string}>, mailable: Mailable}> */
     public array $sent = [];
 
+    /** Ako je postavljeno, send() baca ovaj izuzetak (simulacija pale SMTP veze). */
+    public ?\Throwable $failWith = null;
+
     public function send(array $to, Mailable $mailable): void
     {
+        if ($this->failWith !== null) {
+            throw $this->failWith;
+        }
+
         $mailable->build();
 
         $this->sent[] = ['to' => $to, 'mailable' => $mailable];
