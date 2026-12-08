@@ -17,6 +17,7 @@ class ModelQuery
 
     private QueryBuilder $builder;
     private array $eager = [];
+    private array $counts = [];
 
     /** without = bez obrisanih (default), with = svi, only = samo obrisani */
     private string $trashed = 'without';
@@ -32,6 +33,18 @@ class ModelQuery
         foreach ($relations as $relation) {
             foreach ((array) $relation as $name) {
                 $this->eager[] = $name;
+            }
+        }
+
+        return $this;
+    }
+
+    /** withCount('posts') ili withCount(['posts', 'roles']) => $model->posts_count */
+    public function withCount(string|array ...$relations): static
+    {
+        foreach ($relations as $relation) {
+            foreach ((array) $relation as $name) {
+                $this->counts[] = $name;
             }
         }
 
@@ -145,15 +158,77 @@ class ModelQuery
             return $models;
         }
 
-        foreach (array_unique($this->eager) as $name) {
+        if ($this->eager !== []) {
+            self::loadInto($models, $this->eager);
+        }
+
+        foreach (array_unique($this->counts) as $name) {
             if (!$this->model->isRelationMethod($name)) {
                 throw new InvalidArgumentException("Relation [$name] is not defined on " . $this->model::class . '.');
             }
 
-            $this->model->$name()->eagerLoad($models, $name);
+            $counts = $models[0]->$name()->eagerCounts($models);
+
+            foreach ($models as $i => $model) {
+                $model->setCount($name, $counts[$i]);
+            }
         }
 
         return $models;
+    }
+
+    /**
+     * Eager load sa podrškom za ugniježđene relacije: ['posts', 'posts.comments.author'].
+     * Svaki nivo je jedan upit, bez obzira na broj modela.
+     *
+     * @param Model[] $models  isti tip modela
+     * @param string[] $names
+     */
+    public static function loadInto(array $models, array $names): void
+    {
+        if ($models === []) {
+            return;
+        }
+
+        $tree = [];
+
+        foreach (array_unique($names) as $name) {
+            [$first, $rest] = array_pad(explode('.', $name, 2), 2, null);
+
+            $tree[$first] ??= [];
+
+            if ($rest !== null) {
+                $tree[$first][] = $rest;
+            }
+        }
+
+        foreach ($tree as $relation => $nested) {
+            $relation = (string) $relation;
+
+            if (!$models[0]->isRelationMethod($relation)) {
+                throw new InvalidArgumentException("Relation [$relation] is not defined on " . $models[0]::class . '.');
+            }
+
+            $models[0]->$relation()->eagerLoad($models, $relation);
+
+            if ($nested === []) {
+                continue;
+            }
+
+            $children = [];
+
+            foreach ($models as $model) {
+                $loaded = $model->$relation;
+
+                if ($loaded instanceof Model) {
+                    $children[] = $loaded;
+                } elseif (is_array($loaded)) {
+                    array_push($children, ...$loaded);
+                }
+            }
+
+            self::loadInto($children, $nested);
+        }
     }
 
     /** where, orderBy... grade upit; count, pluck, update, toSql... se izvršavaju sa scope-om. */

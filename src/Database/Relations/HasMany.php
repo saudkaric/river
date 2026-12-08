@@ -61,6 +61,23 @@ class HasMany extends Relation
         }
     }
 
+    public function eagerCounts(array $models): array
+    {
+        $keys = $this->keys($models, $this->localKey);
+
+        $counts = $keys === []
+            ? []
+            : array_count_values(array_map(
+                'strval',
+                $this->relatedClass::query()->whereIn($this->foreignKey, $keys)->pluck($this->foreignKey)
+            ));
+
+        return array_map(
+            fn(Model $model) => $counts[(string) $model->getRawAttribute($this->localKey)] ?? 0,
+            $models
+        );
+    }
+
     protected function wrap(array $items): mixed
     {
         return $items;

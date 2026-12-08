@@ -40,6 +40,16 @@ abstract class Relation
         return array_values($keys);
     }
 
+    /**
+     * Za withCount(): lista brojeva, po jedan za svaki model (istim redoslijedom).
+     * @param Model[] $models
+     * @return int[]
+     */
+    public function eagerCounts(array $models): array
+    {
+        throw new \LogicException('withCount() is not supported for ' . static::class . '.');
+    }
+
     /** where(), orderBy(), limit()... idu na query; relacija se vraća radi lančanja. */
     public function __call(string $name, array $args): mixed
     {

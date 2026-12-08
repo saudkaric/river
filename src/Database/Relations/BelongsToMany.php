@@ -86,6 +86,35 @@ class BelongsToMany extends Relation
         }
     }
 
+    public function eagerCounts(array $models): array
+    {
+        $keys = $this->keys($models, $this->parentKey);
+
+        $pivotRows = $keys === []
+            ? []
+            : DB::table($this->pivotTable)->whereIn($this->foreignPivotKey, $keys)->get();
+
+        $relatedIds = array_values(array_unique(array_column($pivotRows, $this->relatedPivotKey)));
+
+        // broje se samo ono što related model zaista "vidi" (npr. bez soft deleted redova)
+        $existing = $relatedIds === []
+            ? []
+            : array_flip(array_map('strval', $this->relatedClass::query()->whereIn($this->relatedKey, $relatedIds)->pluck($this->relatedKey)));
+
+        $counts = [];
+        foreach ($pivotRows as $row) {
+            if (isset($existing[(string) $row[$this->relatedPivotKey]])) {
+                $parent = (string) $row[$this->foreignPivotKey];
+                $counts[$parent] = ($counts[$parent] ?? 0) + 1;
+            }
+        }
+
+        return array_map(
+            fn(Model $model) => $counts[(string) $model->getRawAttribute($this->parentKey)] ?? 0,
+            $models
+        );
+    }
+
     public function eagerLoad(array $models, string $name): void
     {
         $keys = $this->keys($models, $this->parentKey);

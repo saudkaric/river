@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace River\Core\Database;
 
-use InvalidArgumentException;
 use JsonSerializable;
 use ReflectionMethod;
 use ReflectionNamedType;
@@ -335,16 +334,20 @@ abstract class Model implements JsonSerializable, RouteBindable
         return array_key_exists($name, $this->relations);
     }
 
-    /** Eager load na već učitanom modelu: $user->load('posts', 'roles'). */
+    /** Eager load na već učitanom modelu: $user->load('posts', 'roles', 'posts.comments'). */
     public function load(string ...$names): static
     {
-        foreach ($names as $name) {
-            if (!$this->isRelationMethod($name)) {
-                throw new InvalidArgumentException("Relation [$name] is not defined on " . static::class . '.');
-            }
+        ModelQuery::loadInto([$this], $names);
 
-            $this->$name()->eagerLoad([$this], $name);
-        }
+        return $this;
+    }
+
+    /** Rezultat withCount(): upisuje se kao "<relacija>_count" i ne računa se kao izmjena modela. */
+    public function setCount(string $relation, int $count): static
+    {
+        $key = strtolower(preg_replace('/(?<!^)[A-Z]/', '_$0', $relation)) . '_count';
+
+        $this->attributes[$key] = $this->original[$key] = $count;
 
         return $this;
     }
