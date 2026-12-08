@@ -6,6 +6,9 @@ namespace River\Core\Events;
 
 use Closure;
 use River\Core\Container\Container;
+use River\Core\Queue\CallQueuedListener;
+use River\Core\Queue\QueueManager;
+use River\Core\Queue\ShouldQueue;
 
 class Dispatcher
 {
@@ -113,8 +116,16 @@ class Dispatcher
     {
         return function (string $event, array $payload) use ($listener, $wildcard) {
             $callable = $this->resolve($listener);
+            $args = $wildcard ? [$event, $payload] : $payload;
 
-            return $wildcard ? $callable($event, $payload) : $callable(...$payload);
+            // listener koji implementira ShouldQueue ide u red umjesto da se izvrši u requestu
+            if (is_array($callable) && $callable[0] instanceof ShouldQueue) {
+                $this->container->make(QueueManager::class)->push(CallQueuedListener::for($callable[0], $callable[1], $args));
+
+                return null;
+            }
+
+            return $callable(...$args);
         };
     }
 

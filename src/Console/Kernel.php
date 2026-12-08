@@ -22,6 +22,13 @@ use River\Core\Console\Commands\MakeMailCommand;
 use River\Core\Console\Commands\CacheClearCommand;
 use River\Core\Console\Commands\MakeProviderCommand;
 use River\Core\Console\Commands\TinkerCommand;
+use River\Core\Console\Commands\QueueWorkCommand;
+use River\Core\Console\Commands\QueueFailedCommand;
+use River\Core\Console\Commands\QueueRetryCommand;
+use River\Core\Console\Commands\QueueForgetCommand;
+use River\Core\Console\Commands\QueueFlushCommand;
+use River\Core\Console\Commands\QueueClearCommand;
+use River\Core\Console\Commands\MakeJobCommand;
 
 class Kernel
 {
@@ -42,6 +49,13 @@ class Kernel
         CacheClearCommand::class,
         MakeProviderCommand::class,
         TinkerCommand::class,
+        QueueWorkCommand::class,
+        QueueFailedCommand::class,
+        QueueRetryCommand::class,
+        QueueForgetCommand::class,
+        QueueFlushCommand::class,
+        QueueClearCommand::class,
+        MakeJobCommand::class,
     ];
 
     /** @var array<string, Command> */

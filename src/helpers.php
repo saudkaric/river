@@ -14,6 +14,8 @@ use River\Core\Routing\Router;
 use River\Core\Log\Logger;
 use River\Core\Cache\Store;
 use River\Core\Events\Dispatcher;
+use River\Core\Queue\Job;
+use River\Core\Queue\QueueManager;
 
 if (!function_exists('app')) {
     function app(?string $abstract = null, array $params = []): mixed
@@ -217,5 +219,13 @@ if (!function_exists('event')) {
     function event(string|object $event, array $payload = []): array
     {
         return app(Dispatcher::class)->dispatch($event, $payload);
+    }
+}
+
+if (!function_exists('dispatch')) {
+    /** dispatch(new SendInvoice($invoice)) ili dispatch((new SendInvoice($invoice))->onQueue('mail')->delay(60)) */
+    function dispatch(Job $job): string|int
+    {
+        return app(QueueManager::class)->push($job);
     }
 }

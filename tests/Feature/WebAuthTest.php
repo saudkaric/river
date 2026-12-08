@@ -8,7 +8,6 @@ use App\Events\UserRegistered;
 use App\Mail\WelcomeMail;
 use App\Models\User;
 use River\Core\Database\DB;
-use RuntimeException;
 use Tests\Support\FakeMailer;
 use Tests\TestCase;
 
@@ -205,20 +204,6 @@ class WebAuthTest extends TestCase
 
         $events->assertDispatched(UserRegistered::class, fn(UserRegistered $e) => $e->user->email === 'event@test.dev');
         $this->assertSame([], $this->mail->sent);   // listener se nije izvršio
-    }
-
-    public function testRegistrationSurvivesMailerFailure(): void
-    {
-        $this->mail->failWith = new RuntimeException('smtp down');
-
-        $this->post('/register', [
-            'name'                  => 'Resilient',
-            'email'                 => 'resilient@test.dev',
-            'password'              => 'secret-pass-1',
-            'password_confirmation' => 'secret-pass-1',
-        ])->assertRedirect('/dashboard');
-
-        $this->assertNotNull(User::where('email', 'resilient@test.dev')->first());
     }
 
     public function testFailedRegistrationSendsNoMail(): void

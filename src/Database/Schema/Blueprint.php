@@ -43,6 +43,7 @@ class Blueprint
     public function id(string $name = 'id'): ColumnDefinition                  { return $this->add('id', $name); }
     public function string(string $name, int $length = 255): ColumnDefinition  { return $this->add('string', $name, ['length' => $length]); }
     public function text(string $name): ColumnDefinition                       { return $this->add('text', $name); }
+    public function longText(string $name): ColumnDefinition                   { return $this->add('longText', $name); }
     public function integer(string $name): ColumnDefinition                    { return $this->add('integer', $name); }
     public function bigInteger(string $name): ColumnDefinition                 { return $this->add('bigInteger', $name); }
     public function boolean(string $name): ColumnDefinition                    { return $this->add('boolean', $name); }
@@ -287,6 +288,7 @@ class Blueprint
         $type = match ($c->type) {
             'string'     => 'varchar(' . $c->params['length'] . ')',
             'text'       => 'text',
+            'longText'   => $mysql ? 'longtext' : 'text',
             'integer'    => $mysql ? 'int' : 'integer',
             'bigInteger' => $mysql ? 'bigint' : 'integer',
             'boolean'    => $mysql ? 'tinyint(1)' : 'integer',

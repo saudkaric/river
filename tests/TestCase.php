@@ -17,6 +17,7 @@ use River\Core\Session\Session;
 use RuntimeException;
 use Tests\Support\FakeDispatcher;
 use Tests\Support\FakeMailer;
+use Tests\Support\FakeQueue;
 use Tests\Support\TestResponse;
 
 abstract class TestCase extends BaseTestCase
@@ -195,6 +196,16 @@ abstract class TestCase extends BaseTestCase
         );
 
         $this->app->instance(\River\Core\Events\Dispatcher::class, $fake);
+
+        return $fake;
+    }
+
+    /** Hvata jobove umjesto da ih upisuje u red ili izvršava. */
+    protected function fakeQueue(): FakeQueue
+    {
+        $fake = new FakeQueue($this->app, $this->app->make(\River\Core\Config\Config::class));
+
+        $this->app->instance(\River\Core\Queue\QueueManager::class, $fake);
 
         return $fake;
     }

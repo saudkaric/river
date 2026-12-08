@@ -21,6 +21,12 @@ class Connection
         return $this->config['driver'] ?? 'mysql';
     }
 
+    /** Zatvara vezu; sljedeći upit se ponovo spaja (worker nakon "server has gone away"). */
+    public function disconnect(): void
+    {
+        $this->pdo = null;
+    }
+
     public function pdo(): PDO
     {
         return $this->pdo ??= $this->connect();
