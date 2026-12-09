@@ -66,6 +66,12 @@ vendor/bin/phpunit
 Testovi koriste bazu čije ime završava na `_test` (`river_test`) i odbijaju da rade nad drugom. Pomoćnici u `tests/TestCase.php`:
 `get/post/put/delete`, `loginAs`, `actingAs`, `fakeMail()`, `fakeEvents()`, `fakeQueue()`.
 
+## Za aplikacije na frameworku
+
+- Test helperi (`TestCase`, `FakeMailer`, `FakeQueue`, `FakeDispatcher`, `TestResponse`) su u `src/Testing`. Aplikacija ima tanak `tests/TestCase.php` koji nasljeđuje `River\Core\Testing\TestCase` (po potrebi preklopi `$host` i `$userModel`).
+- Komande aplikacije se registruju u `config/app.php`: `'commands' => [App\Console\Commands\MojaKomanda::class]`.
+- Primjer aplikacije: [`../notes`](../notes) (Notes & Tasks), koja učitava `../river/src` kroz `composer.json`.
+
 ## Produkcija
 
 **1. Okruženje (`.env`)**

@@ -8,7 +8,7 @@ use App\Mail\ResetPasswordMail;
 use App\Models\User;
 use River\Core\Database\DB;
 use River\Core\View\View;
-use Tests\Support\FakeMailer;
+use River\Core\Testing\FakeMailer;
 use Tests\TestCase;
 
 class PasswordResetTest extends TestCase

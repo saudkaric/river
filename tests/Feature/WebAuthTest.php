@@ -8,7 +8,7 @@ use App\Events\UserRegistered;
 use App\Mail\WelcomeMail;
 use App\Models\User;
 use River\Core\Database\DB;
-use Tests\Support\FakeMailer;
+use River\Core\Testing\FakeMailer;
 use Tests\TestCase;
 
 class WebAuthTest extends TestCase

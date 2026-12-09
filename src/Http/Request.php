@@ -57,6 +57,12 @@ class Request
      * (TRUSTED_PROXIES), i to zdesna: prva adresa koja nije naš proxy je klijent, pa lažni unosi
      * koje klijent dopiše slijeva ne mogu zaobići rate limiting.
      */
+    /** @return array<string, mixed> */
+    public function server(): array
+    {
+        return $this->server;
+    }
+
     public function ip(): string
     {
         $remote = (string) ($this->server['REMOTE_ADDR'] ?? '0.0.0.0');

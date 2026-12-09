@@ -33,6 +33,7 @@ abstract class FormRequest extends Request
             $request->query(),
             $request->body(),
             $request->headers(),
+            $request->server(),
         );
 
         $new->setRouteParams($request->routeParams());

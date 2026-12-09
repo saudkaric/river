@@ -21,7 +21,7 @@ class CorsTest extends TestCase
         return ['Origin' => $origin];
     }
 
-    private function preflight(string $uri, string $method = 'POST', ?string $headers = null, string $origin = self::ORIGIN): \Tests\Support\TestResponse
+    private function preflight(string $uri, string $method = 'POST', ?string $headers = null, string $origin = self::ORIGIN): \River\Core\Testing\TestResponse
     {
         $request = ['Origin' => $origin, 'Access-Control-Request-Method' => $method];
 

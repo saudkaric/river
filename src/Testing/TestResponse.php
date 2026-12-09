@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Tests\Support;
+namespace River\Core\Testing;
 
 use PHPUnit\Framework\Assert;
 use River\Core\Http\Response;

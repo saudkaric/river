@@ -76,6 +76,10 @@ class Kernel
         foreach (self::COMMANDS as $class) {
             $this->register($class);
         }
+
+        foreach ((array) config('app.commands', []) as $class) {
+            $this->register($class);
+        }
     }
 
     public function register(string $class): void
