@@ -21,6 +21,22 @@ abstract class Relation
 
     abstract public function getResults(): mixed;
 
+    /**
+     * Upit za has()/whereHas(): vezuje related tabelu za kolonu parent tabele (korelisani podupit).
+     * Sam upit nema nikakav konkretan parent model.
+     */
+    abstract public function addExistenceConstraints(ModelQuery $query, string $parentTable): void;
+
+    public function relatedQuery(): ModelQuery
+    {
+        return $this->relatedClass::query();
+    }
+
+    protected function relatedTable(): string
+    {
+        return (new $this->relatedClass())->table();
+    }
+
     /** @param Model[] $models */
     abstract public function eagerLoad(array $models, string $name): void;
 

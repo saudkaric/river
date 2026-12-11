@@ -90,11 +90,26 @@ class QueryBuilder
         return $this->addNull($column, true, 'and');
     }
 
-    /**
-     * Dosadašnji where-ovi idu u zagradu, pa se na njih AND-uje uslov na koloni
-     * (koristi ga soft delete scope, da orWhere ne "iscuri" izvan scope-a).
-     */
-    public function andScope(string $column, bool $not = false): static
+    /** Poredi dvije kolone (a ne kolonu i vrijednost): whereColumn('posts.user_id', '=', 'users.id'). */
+    public function whereColumn(string $first, string $operator, string $second): static
+    {
+        $this->wheres[] = [
+            'type' => 'column', 'first' => $first, 'operator' => $this->joinOperator($operator), 'second' => $second, 'boolean' => 'and',
+        ];
+
+        return $this;
+    }
+
+    /** where exists (select ...). Podupit se kompajlira sa vlastitim bindinzima. */
+    public function whereExists(self $query, bool $not = false): static
+    {
+        $this->wheres[] = ['type' => 'exists', 'query' => $query, 'not' => $not, 'boolean' => 'and'];
+
+        return $this;
+    }
+
+    /** Dosadašnji where-ovi idu u zagradu, da se na njih može sigurno AND-ovati (bez da orWhere "iscuri"). */
+    public function groupWheres(): static
     {
         if ($this->wheres !== []) {
             $nested = new static($this->connection, $this->table);
@@ -103,7 +118,13 @@ class QueryBuilder
             $this->wheres = [['type' => 'nested', 'query' => $nested, 'boolean' => 'and']];
         }
 
-        return $this->addNull($column, $not, 'and');
+        return $this;
+    }
+
+    /** Koristi ga soft delete scope: where-ovi u zagradu, pa AND uslov na koloni. */
+    public function andScope(string $column, bool $not = false): static
+    {
+        return $this->groupWheres()->addNull($column, $not, 'and');
     }
 
     /** groupBy('user_id') ili groupBy('user_id', 'status') */
@@ -485,6 +506,14 @@ class QueryBuilder
                     $sql = $this->wrap($w['column']) . ($w['not'] ? ' not in ' : ' in ')
                         . '(' . implode(', ', array_fill(0, count($w['values']), '?')) . ')';
                     array_push($bindings, ...$w['values']);
+                    break;
+
+                case 'column':
+                    $sql = $this->wrap($w['first']) . ' ' . $w['operator'] . ' ' . $this->wrap($w['second']);
+                    break;
+
+                case 'exists':
+                    $sql = ($w['not'] ? 'not exists' : 'exists') . ' (' . $w['query']->compileSelect($bindings) . ')';
                     break;
 
                 case 'nested':

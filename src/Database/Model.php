@@ -250,6 +250,29 @@ abstract class Model implements JsonSerializable, RouteBindable
         return $dirty;
     }
 
+    /** isDirty() = ima li ikakvih izmjena; isDirty('title') ili isDirty(['title', 'body']) = bar jedno od tih polja. */
+    public function isDirty(string|array|null $keys = null): bool
+    {
+        $dirty = $this->getDirty();
+
+        if ($keys === null) {
+            return $dirty !== [];
+        }
+
+        foreach ((array) $keys as $key) {
+            if (array_key_exists($key, $dirty)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function isClean(string|array|null $keys = null): bool
+    {
+        return !$this->isDirty($keys);
+    }
+
     // ---------- events ----------
 
     public static function modelEventName(string $event): string

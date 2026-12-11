@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace River\Core\Database\Relations;
 
 use River\Core\Database\Model;
+use River\Core\Database\ModelQuery;
 
 class HasMany extends Relation
 {
@@ -30,6 +31,11 @@ class HasMany extends Relation
     public function getResults(): mixed
     {
         return $this->query->get();
+    }
+
+    public function addExistenceConstraints(ModelQuery $query, string $parentTable): void
+    {
+        $query->whereColumn($this->relatedTable() . '.' . $this->foreignKey, '=', $parentTable . '.' . $this->localKey);
     }
 
     /** Pravi dijete sa popunjenim stranim ključem (zaobilazi $fillable samo za taj ključ). */

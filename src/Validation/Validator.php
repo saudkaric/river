@@ -61,6 +61,8 @@ class Validator
             if ($missing) {
                 if (in_array('required', $rules, true)) {
                     $this->fail($field, 'required', [], 'string');
+                } elseif (in_array('accepted', $rules, true)) {
+                    $this->fail($field, 'accepted', [], 'string');   // nečekirana kućica = polje nije poslano
                 }
 
                 continue; // prazno polje bez "required" preskače ostala pravila
@@ -75,7 +77,7 @@ class Validator
                     continue;
                 }
 
-                $method = 'rule' . ucfirst($name);
+                $method = 'rule' . str_replace('_', '', ucwords($name, '_'));
 
                 if (!method_exists($this, $method)) {
                     throw new InvalidArgumentException("Unknown validation rule [$name].");
@@ -96,7 +98,7 @@ class Validator
 
         $params = match (true) {
             $param === null   => [],
-            $name === 'regex' => [$param],
+            in_array($name, ['regex', 'date_format'], true) => [$param],
             default           => explode(',', $param),
         };
 
@@ -128,8 +130,13 @@ class Validator
         $this->errors[$field][] = strtr($template, [
             ':attribute' => str_replace('_', ' ', $field),
             ':min'       => $params[0] ?? '',
-            ':max'       => $params[0] ?? '',
+            ':max'       => $rule === 'between' ? ($params[1] ?? '') : ($params[0] ?? ''),
             ':other'     => $params[0] ?? '',
+            ':size'      => $params[0] ?? '',
+            ':digits'    => $params[0] ?? '',
+            ':date'      => $params[0] ?? '',
+            ':format'    => $params[0] ?? '',
+            ':values'    => implode(', ', $params),
         ]);
     }
 
@@ -154,7 +161,32 @@ class Validator
                 'array'   => 'The :attribute must not have more than :max items.',
                 default   => 'The :attribute must not be longer than :max characters.',
             },
-            'in', 'exists' => 'The selected :attribute is invalid.',
+            'between'   => match ($kind) {
+                'numeric' => 'The :attribute must be between :min and :max.',
+                'array'   => 'The :attribute must have between :min and :max items.',
+                default   => 'The :attribute must be between :min and :max characters.',
+            },
+            'size'      => match ($kind) {
+                'numeric' => 'The :attribute must be :size.',
+                'array'   => 'The :attribute must contain :size items.',
+                default   => 'The :attribute must be :size characters.',
+            },
+            'array'     => 'The :attribute must be a list.',
+            'digits'    => 'The :attribute must be :digits digits.',
+            'alpha'     => 'The :attribute may only contain letters.',
+            'alpha_num' => 'The :attribute may only contain letters and numbers.',
+            'alpha_dash' => 'The :attribute may only contain letters, numbers, dashes and underscores.',
+            'date_format' => 'The :attribute does not match the format :format.',
+            'after'     => 'The :attribute must be a date after :date.',
+            'after_or_equal' => 'The :attribute must be a date after or equal to :date.',
+            'before'    => 'The :attribute must be a date before :date.',
+            'before_or_equal' => 'The :attribute must be a date before or equal to :date.',
+            'different' => 'The :attribute and :other must be different.',
+            'accepted'  => 'The :attribute must be accepted.',
+            'starts_with' => 'The :attribute must start with one of: :values.',
+            'ends_with' => 'The :attribute must end with one of: :values.',
+            'ip'        => 'The :attribute must be a valid IP address.',
+            'in', 'not_in', 'exists' => 'The selected :attribute is invalid.',
             'confirmed' => 'The :attribute confirmation does not match.',
             'same'      => 'The :attribute must match :other.',
             'unique'    => 'The :attribute has already been taken.',
@@ -175,6 +207,86 @@ class Validator
 
     private function ruleMin(string $field, mixed $value, array $p): bool { return $this->size($value) >= (float) ($p[0] ?? 0); }
     private function ruleMax(string $field, mixed $value, array $p): bool { return $this->size($value) <= (float) ($p[0] ?? 0); }
+
+    private function ruleArray(string $field, mixed $value, array $p): bool   { return is_array($value); }
+    private function ruleAlpha(string $field, mixed $value, array $p): bool  { return is_string($value) && preg_match('/^\p{L}+$/u', $value) === 1; }
+    private function ruleAlphaNum(string $field, mixed $value, array $p): bool  { return is_string($value) && preg_match('/^[\p{L}\p{N}]+$/u', $value) === 1; }
+    private function ruleAlphaDash(string $field, mixed $value, array $p): bool { return is_string($value) && preg_match('/^[\p{L}\p{N}_-]+$/u', $value) === 1; }
+    private function ruleIp(string $field, mixed $value, array $p): bool     { return is_string($value) && filter_var($value, FILTER_VALIDATE_IP) !== false; }
+
+    private function ruleDigits(string $field, mixed $value, array $p): bool
+    {
+        return is_scalar($value) && preg_match('/^\d{' . (int) ($p[0] ?? 0) . '}$/', (string) $value) === 1;
+    }
+
+    private function ruleBetween(string $field, mixed $value, array $p): bool
+    {
+        $size = $this->size($value);
+
+        return $size >= (float) ($p[0] ?? 0) && $size <= (float) ($p[1] ?? 0);
+    }
+
+    private function ruleSize(string $field, mixed $value, array $p): bool { return $this->size($value) == (float) ($p[0] ?? 0); }
+
+    private function ruleAccepted(string $field, mixed $value, array $p): bool
+    {
+        return in_array($value, [true, 1, '1', 'on', 'yes', 'true'], true);
+    }
+
+    private function ruleDifferent(string $field, mixed $value, array $p): bool
+    {
+        return ($this->data[$p[0] ?? ''] ?? null) !== $value;
+    }
+
+    private function ruleNotIn(string $field, mixed $value, array $p): bool
+    {
+        return is_scalar($value) && !in_array((string) $value, $p, true);
+    }
+
+    private function ruleStartsWith(string $field, mixed $value, array $p): bool
+    {
+        return is_string($value) && array_filter($p, fn($x) => $x !== '' && str_starts_with($value, $x)) !== [];
+    }
+
+    private function ruleEndsWith(string $field, mixed $value, array $p): bool
+    {
+        return is_string($value) && array_filter($p, fn($x) => $x !== '' && str_ends_with($value, $x)) !== [];
+    }
+
+    /** date_format:Y-m-d  (strogo: 2026-02-31 ne prolazi) */
+    private function ruleDateFormat(string $field, mixed $value, array $p): bool
+    {
+        $format = $p[0] ?? '';
+
+        if (!is_string($value) || $format === '') {
+            return false;
+        }
+
+        $date = \DateTimeImmutable::createFromFormat('!' . $format, $value);
+
+        return $date !== false && $date->format($format) === $value;
+    }
+
+    private function ruleAfter(string $field, mixed $value, array $p): bool          { return $this->compareDates($value, $p, fn($a, $b) => $a > $b); }
+    private function ruleAfterOrEqual(string $field, mixed $value, array $p): bool   { return $this->compareDates($value, $p, fn($a, $b) => $a >= $b); }
+    private function ruleBefore(string $field, mixed $value, array $p): bool         { return $this->compareDates($value, $p, fn($a, $b) => $a < $b); }
+    private function ruleBeforeOrEqual(string $field, mixed $value, array $p): bool  { return $this->compareDates($value, $p, fn($a, $b) => $a <= $b); }
+
+    /** Parametar je datum ("2026-01-01", "today") ili ime drugog polja iz istih podataka. */
+    private function compareDates(mixed $value, array $p, callable $compare): bool
+    {
+        $other = $p[0] ?? '';
+        $other = array_key_exists($other, $this->data) ? $this->data[$other] : $other;
+
+        if (!is_string($value) || !is_string($other)) {
+            return false;
+        }
+
+        $a = strtotime($value);
+        $b = strtotime($other);
+
+        return $a !== false && $b !== false && $compare($a, $b);
+    }
 
     private function ruleIn(string $field, mixed $value, array $p): bool
     {

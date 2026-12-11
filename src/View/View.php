@@ -135,6 +135,38 @@ class View
         $s = preg_replace('/(?<!\w)@else\b/', '<?php else: ?>', $s);
         $s = preg_replace('/(?<!\w)@end(if|foreach|for|while)\b/', '<?php end$1; ?>', $s);
 
+        // @forelse ($items as $item) ... @empty ... @endforelse  (ugniježđeno radi: svaki nivo ima svoju zastavicu)
+        $depth = 0;
+        $hasEmpty = [];
+        $s = preg_replace_callback(
+            '/(?<!\w)@(?:forelse\s*(\((?:[^()]++|(?1))*\))|(empty)(?![\w(])(?!\s*\()|(endforelse)\b)/',
+            function (array $m) use (&$depth, &$hasEmpty) {
+                if (($m[1] ?? '') !== '') {
+                    $depth++;
+                    $hasEmpty[$depth] = false;
+
+                    return '<?php $__empty_' . $depth . ' = true; foreach ' . $m[1] . ': $__empty_' . $depth . ' = false; ?>';
+                }
+
+                if (($m[2] ?? '') !== '') {
+                    $hasEmpty[$depth] = true;
+
+                    return '<?php endforeach; if ($__empty_' . $depth . '): ?>';
+                }
+
+                $closing = $hasEmpty[$depth] ? '<?php endif; ?>' : '<?php endforeach; ?>';
+                $depth--;
+
+                return $closing;
+            },
+            $s
+        );
+
+        // @isset ($x), @empty ($x), @unless ($cond)
+        $s = preg_replace('/(?<!\w)@(isset|empty)\s*(\((?:[^()]++|(?2))*\))/', '<?php if ($1$2): ?>', $s);
+        $s = preg_replace('/(?<!\w)@unless\s*(\((?:[^()]++|(?1))*\))/', '<?php if (!$1): ?>', $s);
+        $s = preg_replace('/(?<!\w)@end(isset|empty|unless)\b/', '<?php endif; ?>', $s);
+
         // layout direktive
         $s = preg_replace('/(?<!\w)@extends\s*' . $paren . '/', '<?php $this->extend$1; ?>', $s);
         $s = preg_replace('/(?<!\w)@section\s*' . $paren . '/', '<?php $this->startSection$1; ?>', $s);

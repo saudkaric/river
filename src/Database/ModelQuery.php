@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace River\Core\Database;
 
+use Closure;
 use InvalidArgumentException;
+use LogicException;
 use River\Core\Pagination\Paginator;
 
 class ModelQuery
@@ -12,7 +14,7 @@ class ModelQuery
     /** Metode koje samo grade upit; sve ostalo se izvršava i prolazi kroz soft delete scope. */
     private const CHAIN = [
         'select', 'join', 'leftJoin', 'where', 'orWhere', 'whereIn', 'whereNotIn',
-        'whereNull', 'whereNotNull', 'orderBy', 'latest', 'limit', 'offset', 'groupBy', 'having', 'orHaving',
+        'whereNull', 'whereNotNull', 'whereColumn', 'whereExists', 'groupWheres', 'orderBy', 'latest', 'limit', 'offset', 'groupBy', 'having', 'orHaving',
     ];
 
     private QueryBuilder $builder;
@@ -47,6 +49,59 @@ class ModelQuery
                 $this->counts[] = $name;
             }
         }
+
+        return $this;
+    }
+
+    // ---------- postojanje relacije ----------
+
+    /** Samo modeli koji imaju bar jedan related red: Note::has('tasks'). */
+    public function has(string $relation): static
+    {
+        return $this->whereHas($relation);
+    }
+
+    public function doesntHave(string $relation): static
+    {
+        return $this->whereDoesntHave($relation);
+    }
+
+    /**
+     * Note::whereHas('tasks', fn($q) => $q->where('priority', 'high'))
+     * Related soft delete scope se poštuje (obrisani related redovi se ne računaju).
+     * Ne radi za relaciju prema istoj tabeli (nema aliasa).
+     */
+    public function whereHas(string $relation, ?Closure $callback = null): static
+    {
+        return $this->addExistence($relation, $callback, false);
+    }
+
+    public function whereDoesntHave(string $relation, ?Closure $callback = null): static
+    {
+        return $this->addExistence($relation, $callback, true);
+    }
+
+    private function addExistence(string $name, ?Closure $callback, bool $not): static
+    {
+        if (!$this->model->isRelationMethod($name)) {
+            throw new InvalidArgumentException("Relation [$name] is not defined on " . $this->model::class . '.');
+        }
+
+        $relation = $this->model->$name();
+        $related = $relation->relatedQuery();
+
+        if ($related->model->table() === $this->model->table()) {
+            throw new LogicException("whereHas() does not support relations to the same table [$name].");
+        }
+
+        if ($callback !== null) {
+            $callback($related);
+            $related->groupWheres();   // korisnikov orWhere ne smije "iscuriti" iz korelacije
+        }
+
+        $relation->addExistenceConstraints($related, $this->model->table());
+
+        $this->builder->whereExists($related->toBase(), $not);
 
         return $this;
     }

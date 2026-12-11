@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace River\Core\Database\Relations;
 
 use River\Core\Database\Model;
+use River\Core\Database\ModelQuery;
 
 class BelongsTo extends Relation
 {
@@ -29,6 +30,11 @@ class BelongsTo extends Relation
     public function getResults(): mixed
     {
         return $this->query->first();
+    }
+
+    public function addExistenceConstraints(ModelQuery $query, string $parentTable): void
+    {
+        $query->whereColumn($this->relatedTable() . '.' . $this->ownerKey, '=', $parentTable . '.' . $this->foreignKey);
     }
 
     public function eagerLoad(array $models, string $name): void

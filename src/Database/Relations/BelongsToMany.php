@@ -6,6 +6,7 @@ namespace River\Core\Database\Relations;
 
 use River\Core\Database\DB;
 use River\Core\Database\Model;
+use River\Core\Database\ModelQuery;
 
 class BelongsToMany extends Relation
 {
@@ -34,6 +35,13 @@ class BelongsToMany extends Relation
     public function getResults(): mixed
     {
         return $this->query->get();
+    }
+
+    public function addExistenceConstraints(ModelQuery $query, string $parentTable): void
+    {
+        $query
+            ->join($this->pivotTable, $this->relatedTable() . '.' . $this->relatedKey, '=', $this->pivotTable . '.' . $this->relatedPivotKey)
+            ->whereColumn($this->pivotTable . '.' . $this->foreignPivotKey, '=', $parentTable . '.' . $this->parentKey);
     }
 
     public function attach(int|string|array $ids): void
