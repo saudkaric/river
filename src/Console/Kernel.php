@@ -16,6 +16,7 @@ use River\Core\Console\Commands\MakeModelCommand;
 use River\Core\Console\Commands\RouteListCommand;
 use River\Core\Console\Commands\DbSeedCommand;
 use River\Core\Console\Commands\MigrateFreshCommand;
+use River\Core\Console\Commands\MakeFactoryCommand;
 use River\Core\Console\Commands\MakeSeederCommand;
 use River\Core\Console\Commands\MakeRequestCommand;
 use River\Core\Console\Commands\MakeMailCommand;
@@ -52,6 +53,7 @@ class Kernel
         DbSeedCommand::class,
         MigrateFreshCommand::class,
         MakeSeederCommand::class,
+        MakeFactoryCommand::class,
         MakeRequestCommand::class,
         MakeMailCommand::class,
         CacheClearCommand::class,

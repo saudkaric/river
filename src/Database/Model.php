@@ -58,6 +58,12 @@ abstract class Model implements JsonSerializable, RouteBindable
         return strtolower(preg_replace('/(?<!^)[A-Z]/', '_$0', $base));
     }
 
+    /** user => "user", BlogPost => "blog_post" (za ime vanjskog ključa). */
+    public static function snakeNameOf(string $class): string
+    {
+        return static::snakeName($class);
+    }
+
     public static function tableFor(string $class): string
     {
         $snake = static::snakeName($class);
@@ -122,6 +128,11 @@ abstract class Model implements JsonSerializable, RouteBindable
 
     // ---------- route binding ----------
 
+    public function getKey(): int|string|null
+    {
+        return $this->attributes[$this->primaryKey] ?? null;
+    }
+
     public function getRouteKey(): int|string
     {
         return $this->attributes[$this->primaryKey];
@@ -146,6 +157,16 @@ abstract class Model implements JsonSerializable, RouteBindable
     }
 
     // ---------- persistence ----------
+
+    /** Postavlja atribute mimo $fillable (za factories i internu upotrebu, nikad za korisnički unos). */
+    public function forceFill(array $attributes): static
+    {
+        foreach ($attributes as $key => $value) {
+            $this->setAttribute((string) $key, $value);
+        }
+
+        return $this;
+    }
 
     public function fill(array $attributes): static
     {

@@ -120,6 +120,28 @@ $user->can('update', $note);         // trait River\Core\Auth\Authorizable na Us
 
 Gost je odbijen osim ako prvi parametar prima null (`?User $user`). Nepoznata sposobnost ili nepostojeća metoda u policyju = zabranjeno. Metoda `before($user, $ability)` u policyju može odlučiti sve (true/false) ili vratiti null.
 
+## Factories
+
+```php
+// database/factories/NoteFactory.php  (php craft make:factory NoteFactory)
+class NoteFactory extends Factory
+{
+    public function definition(): array
+    {
+        return ['user_id' => UserFactory::new(), 'title' => $this->fake()->sentence(3), 'body' => $this->fake()->paragraph()];
+    }
+}
+
+// model: use HasFactory;
+Note::factory()->create();                                  // sa novim korisnikom
+Note::factory()->for($user)->count(5)->create();            // niz od 5 za postojećeg korisnika
+Note::factory()->make();                                    // bez baze
+Note::factory()->state(['pinned' => true])->create(['title' => 'Fiksno']);
+Task::factory()->sequence(['priority' => 'low'], ['priority' => 'high'])->count(4)->create();
+```
+
+Factory zaobilazi `$fillable`. `fake()` ima `name/email/sentence/paragraph/words/numberBetween/boolean/randomElement/date/slug/uuid`. Nakon dodavanja `Database\Factories\` u composer.json pokreni `composer dump-autoload`.
+
 ## Za aplikacije na frameworku
 
 - Test helperi (`TestCase`, `FakeMailer`, `FakeQueue`, `FakeDispatcher`, `TestResponse`) su u `src/Testing`. Aplikacija ima tanak `tests/TestCase.php` koji nasljeđuje `River\Core\Testing\TestCase` (po potrebi preklopi `$host` i `$userModel`).

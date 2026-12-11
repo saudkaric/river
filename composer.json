@@ -8,7 +8,8 @@
         "psr-4": {
             "River\\Core\\": "src/",
             "App\\": "app/",
-            "Database\\Seeders\\": "database/seeders/"
+            "Database\\Seeders\\": "database/seeders/",
+            "Database\\Factories\\": "database/factories/"
         },
         "files": ["src/helpers.php"]
     },
