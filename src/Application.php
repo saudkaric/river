@@ -18,6 +18,7 @@ use River\Core\Providers\EventServiceProvider;
 use River\Core\Providers\LogServiceProvider;
 use River\Core\Providers\MailServiceProvider;
 use River\Core\Providers\QueueServiceProvider;
+use River\Core\Providers\ScheduleServiceProvider;
 use River\Core\Providers\ServiceProvider;
 use River\Core\Providers\SessionServiceProvider;
 use River\Core\Providers\ViewServiceProvider;
@@ -37,6 +38,7 @@ class Application extends Container
         LogServiceProvider::class,
         MailServiceProvider::class,
         QueueServiceProvider::class,
+        ScheduleServiceProvider::class,
     ];
 
     private static ?self $instance = null;

@@ -34,6 +34,8 @@ use River\Core\Console\Commands\ConfigClearCommand;
 use River\Core\Console\Commands\OptimizeCommand;
 use River\Core\Console\Commands\OptimizeClearCommand;
 use River\Core\Console\Commands\QueueRestartCommand;
+use River\Core\Console\Commands\ScheduleRunCommand;
+use River\Core\Console\Commands\ScheduleListCommand;
 
 class Kernel
 {
@@ -66,6 +68,8 @@ class Kernel
         OptimizeCommand::class,
         OptimizeClearCommand::class,
         QueueRestartCommand::class,
+        ScheduleRunCommand::class,
+        ScheduleListCommand::class,
     ];
 
     /** @var array<string, Command> */
