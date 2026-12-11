@@ -165,7 +165,9 @@ class View
         // @isset ($x), @empty ($x), @unless ($cond)
         $s = preg_replace('/(?<!\w)@(isset|empty)\s*(\((?:[^()]++|(?2))*\))/', '<?php if ($1$2): ?>', $s);
         $s = preg_replace('/(?<!\w)@unless\s*(\((?:[^()]++|(?1))*\))/', '<?php if (!$1): ?>', $s);
-        $s = preg_replace('/(?<!\w)@end(isset|empty|unless)\b/', '<?php endif; ?>', $s);
+        $s = preg_replace('/(?<!\w)@can\s*(\((?:[^()]++|(?1))*\))/', '<?php if (can$1): ?>', $s);
+        $s = preg_replace('/(?<!\w)@cannot\s*(\((?:[^()]++|(?1))*\))/', '<?php if (!can$1): ?>', $s);
+        $s = preg_replace('/(?<!\w)@end(isset|empty|unless|can|cannot)\b/', '<?php endif; ?>', $s);
 
         // layout direktive
         $s = preg_replace('/(?<!\w)@extends\s*' . $paren . '/', '<?php $this->extend$1; ?>', $s);

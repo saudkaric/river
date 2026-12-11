@@ -229,3 +229,26 @@ if (!function_exists('dispatch')) {
         return app(QueueManager::class)->push($job);
     }
 }
+
+if (!function_exists('gate')) {
+    function gate(): \River\Core\Auth\Gate
+    {
+        return app(\River\Core\Auth\Gate::class);
+    }
+}
+
+if (!function_exists('can')) {
+    /** can('update', $note): smije li prijavljeni korisnik. */
+    function can(string $ability, mixed ...$arguments): bool
+    {
+        return gate()->check($ability, ...$arguments);
+    }
+}
+
+if (!function_exists('authorize')) {
+    /** authorize('update', $note): baca 403 ako ne smije. */
+    function authorize(string $ability, mixed ...$arguments): void
+    {
+        gate()->authorize($ability, ...$arguments);
+    }
+}
