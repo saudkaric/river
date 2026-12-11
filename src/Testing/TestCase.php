@@ -11,7 +11,9 @@ use River\Core\Auth\AuthManager;
 use River\Core\Cache\Store;
 use River\Core\Database\DB;
 use River\Core\Database\Model;
+use River\Core\Filesystem\FilesystemManager;
 use River\Core\Http\Request;
+use River\Core\Http\UploadedFile;
 use River\Core\Mail\Mailer;
 use River\Core\Session\Session;
 use RuntimeException;
@@ -70,6 +72,8 @@ abstract class TestCase extends BaseTestCase
                 }
             }
 
+            $this->app->make(FilesystemManager::class)->cleanupFakes();
+
             restore_error_handler();   // Application je registrovao svoj error handler
         }
 
@@ -77,6 +81,37 @@ abstract class TestCase extends BaseTestCase
     }
 
     // ---------- HTTP (bez weba, direktno kroz aplikaciju) ----------
+
+    /**
+     * Razdvaja UploadedFile vrijednosti (i u ugniježđenim nizovima, npr. docs => [a, b]) od običnih podataka.
+     *
+     * @return array{0: array, 1: array}
+     */
+    private function splitFiles(array $data): array
+    {
+        $plain = [];
+        $files = [];
+
+        foreach ($data as $key => $value) {
+            if ($value instanceof UploadedFile) {
+                $files[$key] = $value;
+            } elseif (is_array($value)) {
+                [$p, $f] = $this->splitFiles($value);
+
+                if ($f !== []) {
+                    $files[$key] = $f;
+                }
+
+                if ($p !== [] || $f === []) {
+                    $plain[$key] = $p;
+                }
+            } else {
+                $plain[$key] = $value;
+            }
+        }
+
+        return [$plain, $files];
+    }
 
     protected function call(string $method, string $uri, array $data = [], array $headers = []): TestResponse
     {
@@ -93,6 +128,9 @@ abstract class TestCase extends BaseTestCase
 
         $isGet = $method === 'GET';
 
+        // UploadedFile vrijednosti idu u $_FILES, ostalo u tijelo
+        [$data, $files] = $this->splitFiles($data);
+
         $request = new Request(
             $method,
             '/' . trim($uri, '/'),
@@ -100,6 +138,7 @@ abstract class TestCase extends BaseTestCase
             $isGet ? [] : $data,
             $headers + $this->defaultHeaders + ['Host' => $this->host],
             $this->server,
+            $files,
         );
 
         return new TestResponse($this->app->handle($request));

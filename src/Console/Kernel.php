@@ -36,6 +36,7 @@ use River\Core\Console\Commands\OptimizeClearCommand;
 use River\Core\Console\Commands\QueueRestartCommand;
 use River\Core\Console\Commands\ScheduleRunCommand;
 use River\Core\Console\Commands\ScheduleListCommand;
+use River\Core\Console\Commands\StorageLinkCommand;
 
 class Kernel
 {
@@ -70,6 +71,7 @@ class Kernel
         QueueRestartCommand::class,
         ScheduleRunCommand::class,
         ScheduleListCommand::class,
+        StorageLinkCommand::class,
     ];
 
     /** @var array<string, Command> */

@@ -6,6 +6,8 @@ namespace River\Core\Validation;
 
 use InvalidArgumentException;
 use River\Core\Database\DB;
+use River\Core\Filesystem\MimeTypes;
+use River\Core\Http\UploadedFile;
 
 class Validator
 {
@@ -48,13 +50,56 @@ class Validator
         return $validated;
     }
 
+    /** "docs.*" => "docs.0", "docs.1", ... prema podacima (jedan nivo, dovoljno za nizove fajlova i tagova) */
+    private function expandedRules(): array
+    {
+        $expanded = [];
+
+        foreach ($this->rules as $field => $ruleSet) {
+            if (!str_ends_with((string) $field, '.*')) {
+                $expanded[$field] = $ruleSet;
+
+                continue;
+            }
+
+            $prefix = substr((string) $field, 0, -2);
+            $items = $this->lookup($prefix);
+
+            foreach (is_array($items) ? array_keys($items) : [] as $key) {
+                $expanded["$prefix.$key"] = $ruleSet;
+            }
+        }
+
+        return $expanded;
+    }
+
+    /** Vrijednost polja; "a.b" ulazi u ugniježđene nizove, a ključ sa tačkom u ravnim podacima ima prednost. */
+    private function lookup(string $field): mixed
+    {
+        if (array_key_exists($field, $this->data)) {
+            return $this->data[$field];
+        }
+
+        $value = $this->data;
+
+        foreach (explode('.', $field) as $segment) {
+            if (!is_array($value) || !array_key_exists($segment, $value)) {
+                return null;
+            }
+
+            $value = $value[$segment];
+        }
+
+        return $value;
+    }
+
     private function run(): array
     {
         $this->errors = [];
 
-        foreach ($this->rules as $field => $ruleSet) {
+        foreach ($this->expandedRules() as $field => $ruleSet) {
             $rules = is_array($ruleSet) ? $ruleSet : explode('|', $ruleSet);
-            $value = $this->data[$field] ?? null;
+            $value = $this->lookup($field);
 
             $missing = $value === null || $value === [] || (is_string($value) && trim($value) === '');
 
@@ -108,6 +153,7 @@ class Validator
     private function kind(mixed $value): string
     {
         return match (true) {
+            $value instanceof UploadedFile       => 'file',
             $this->numeric && is_numeric($value) => 'numeric',
             is_array($value)                     => 'array',
             default                              => 'string',
@@ -118,6 +164,7 @@ class Validator
     {
         return match ($this->kind($value)) {
             'numeric' => $value + 0,
+            'file'    => $value->size() / 1024,   // kilobajti
             'array'   => count($value),
             default   => mb_strlen((string) $value),
         };
@@ -151,22 +198,29 @@ class Validator
             'email'     => 'The :attribute must be a valid email address.',
             'url'       => 'The :attribute must be a valid URL.',
             'date'      => 'The :attribute is not a valid date.',
+            'file'      => 'The :attribute must be a file that uploaded successfully.',
+            'image'     => 'The :attribute must be an image (jpg, png, gif or webp).',
+            'mimes', 'mimetypes' => 'The :attribute must be a file of type: :values.',
             'min'       => match ($kind) {
+                'file'    => 'The :attribute must be at least :min kilobytes.',
                 'numeric' => 'The :attribute must be at least :min.',
                 'array'   => 'The :attribute must have at least :min items.',
                 default   => 'The :attribute must be at least :min characters.',
             },
             'max'       => match ($kind) {
+                'file'    => 'The :attribute must not be greater than :max kilobytes.',
                 'numeric' => 'The :attribute must not be greater than :max.',
                 'array'   => 'The :attribute must not have more than :max items.',
                 default   => 'The :attribute must not be longer than :max characters.',
             },
             'between'   => match ($kind) {
+                'file'    => 'The :attribute must be between :min and :max kilobytes.',
                 'numeric' => 'The :attribute must be between :min and :max.',
                 'array'   => 'The :attribute must have between :min and :max items.',
                 default   => 'The :attribute must be between :min and :max characters.',
             },
             'size'      => match ($kind) {
+                'file'    => 'The :attribute must be :size kilobytes.',
                 'numeric' => 'The :attribute must be :size.',
                 'array'   => 'The :attribute must contain :size items.',
                 default   => 'The :attribute must be :size characters.',
@@ -207,6 +261,27 @@ class Validator
 
     private function ruleMin(string $field, mixed $value, array $p): bool { return $this->size($value) >= (float) ($p[0] ?? 0); }
     private function ruleMax(string $field, mixed $value, array $p): bool { return $this->size($value) <= (float) ($p[0] ?? 0); }
+
+    private function ruleFile(string $field, mixed $value, array $p): bool  { return $value instanceof UploadedFile && $value->isValid(); }
+    private function ruleImage(string $field, mixed $value, array $p): bool { return $value instanceof UploadedFile && $value->isValid() && $value->isImage(); }
+
+    /** mimes:jpg,png,pdf: tip se određuje iz sadržaja fajla, a ne iz njegovog imena */
+    private function ruleMimes(string $field, mixed $value, array $p): bool
+    {
+        if (!$value instanceof UploadedFile || !$value->isValid()) {
+            return false;
+        }
+
+        $allowed = array_merge(...array_map(fn($ext) => MimeTypes::forExtension($ext), $p ?: ['']));
+
+        return in_array($value->mimeType(), $allowed, true);
+    }
+
+    /** mimetypes:image/png,application/pdf */
+    private function ruleMimetypes(string $field, mixed $value, array $p): bool
+    {
+        return $value instanceof UploadedFile && $value->isValid() && in_array($value->mimeType(), $p, true);
+    }
 
     private function ruleArray(string $field, mixed $value, array $p): bool   { return is_array($value); }
     private function ruleAlpha(string $field, mixed $value, array $p): bool  { return is_string($value) && preg_match('/^\p{L}+$/u', $value) === 1; }

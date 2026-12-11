@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace River\Core\Http;
 
+use River\Core\Exceptions\HttpException;
 use River\Core\Validation\Validator;
 
 class Request
@@ -20,6 +21,7 @@ class Request
         private array $body = [],
         private array $headers = [],
         private array $server = [],
+        private array $files = [],
     ) {}
 
     public static function capture(): static
@@ -44,13 +46,74 @@ class Request
             }
         }
 
-        return new static($method, '/' . trim($uri, '/'), $_GET, $body, getallheaders() ?: [], $_SERVER);
+        // PHP je odbacio preveliko tijelo (post_max_size): $_POST i $_FILES su prazni, pa bi forma izgledala kao "istekao CSRF"
+        $length = (int) ($_SERVER['CONTENT_LENGTH'] ?? 0);
+        $limit = self::iniBytes((string) ini_get('post_max_size'));
+
+        if ($limit > 0 && $length > $limit) {
+            throw new HttpException(413, 'The upload is larger than the server allows.');
+        }
+
+        return new static($method, '/' . trim($uri, '/'), $_GET, $body, getallheaders() ?: [], $_SERVER, UploadedFile::fromGlobals($_FILES));
+    }
+
+    /** "8M" => 8388608, "2G", "512K", "-1"/"0" => 0 (bez ograničenja) */
+    public static function iniBytes(string $value): int
+    {
+        $value = trim($value);
+
+        if ($value === '' || !preg_match('/^(\d+)\s*([kmg]?)b?$/i', $value, $m)) {
+            return 0;
+        }
+
+        return (int) $m[1] * match (strtolower($m[2])) {
+            'k' => 1024,
+            'm' => 1024 ** 2,
+            'g' => 1024 ** 3,
+            default => 1,
+        };
     }
 
     public function method(): string  { return $this->method; }
     public function uri(): string     { return $this->uri; }
     public function body(): array     { return $this->body; }
     public function headers(): array  { return $this->headers; }
+
+    /** @return array<string, UploadedFile|array> */
+    public function allFiles(): array { return $this->files; }
+
+    public function hasFile(string $key): bool
+    {
+        return $this->file($key) !== null;
+    }
+
+    /** Prvi fajl iz polja (i za name[] nizove). */
+    public function file(string $key): ?UploadedFile
+    {
+        $entry = $this->files[$key] ?? null;
+
+        while (is_array($entry)) {
+            $entry = reset($entry) ?: null;
+        }
+
+        return $entry instanceof UploadedFile ? $entry : null;
+    }
+
+    /** @return UploadedFile[] svi fajlovi iz polja (name[] daje više) */
+    public function files(string $key): array
+    {
+        $entry = $this->files[$key] ?? [];
+        $tree = $entry instanceof UploadedFile ? [$entry] : (array) $entry;
+        $found = [];
+
+        array_walk_recursive($tree, function ($file) use (&$found) {
+            if ($file instanceof UploadedFile) {
+                $found[] = $file;
+            }
+        });
+
+        return $found;
+    }
 
     /**
      * Adresa klijenta. X-Forwarded-For se uvažava samo ako zahtjev dolazi sa proxyja kojem vjerujemo
@@ -243,6 +306,6 @@ class Request
     /** Vraća validirane podatke ili baca ValidationException. */
     public function validate(array $rules, array $messages = []): array
     {
-        return (new Validator($this->all(), $rules, $messages))->validate();
+        return (new Validator($this->all() + $this->files, $rules, $messages))->validate();
     }
 }

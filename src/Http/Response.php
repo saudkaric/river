@@ -28,6 +28,31 @@ class Response
         return new static('', $status, ['Location' => $url]);
     }
 
+    /**
+     * Šalje fajl sa diska kao odgovor. Cijeli sadržaj ide u memoriju, pa je za fajlove do nekoliko MB.
+     * $inline = true prikazuje u pregledniku (slike, PDF); inače se preuzima. nosniff sprječava da browser "pogodi" drugi tip.
+     */
+    public static function file(string $path, ?string $name = null, ?string $mime = null, bool $inline = false): static
+    {
+        $contents = is_file($path) ? file_get_contents($path) : false;
+
+        if ($contents === false) {
+            throw new \River\Core\Exceptions\HttpException(404, 'File not found.');
+        }
+
+        $name = trim(preg_replace('#[\x00-\x1F\x7F"\\\\/]#u', '_', $name ?? basename($path)) ?? '');
+        $name = $name === '' ? 'file' : $name;
+        $ascii = preg_replace('/[^\x20-\x7E]/', '_', $name);
+
+        return new static($contents, 200, [
+            'Content-Type'           => $mime ?? ((($m = (new \finfo(FILEINFO_MIME_TYPE))->file($path)) !== false) ? $m : 'application/octet-stream'),
+            'Content-Length'         => (string) strlen($contents),
+            'Content-Disposition'    => ($inline ? 'inline' : 'attachment') . '; filename="' . $ascii . '"; filename*=UTF-8\'\'' . rawurlencode($name),
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control'          => 'private',
+        ]);
+    }
+
     public function header(string $name, string $value): static
     {
         $this->headers[$name] = $value;

@@ -15,6 +15,7 @@ use River\Core\Providers\AuthServiceProvider;
 use River\Core\Providers\CacheServiceProvider;
 use River\Core\Providers\DatabaseServiceProvider;
 use River\Core\Providers\EventServiceProvider;
+use River\Core\Providers\FilesystemServiceProvider;
 use River\Core\Providers\LogServiceProvider;
 use River\Core\Providers\MailServiceProvider;
 use River\Core\Providers\QueueServiceProvider;
@@ -39,6 +40,7 @@ class Application extends Container
         MailServiceProvider::class,
         QueueServiceProvider::class,
         ScheduleServiceProvider::class,
+        FilesystemServiceProvider::class,
     ];
 
     private static ?self $instance = null;
