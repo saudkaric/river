@@ -1,17 +1,16 @@
 {
-    "name": "river/framework",
+    "name": "river/river",
     "type": "project",
     "require": {
-        "php": ">=8.3"
+        "php": ">=8.3",
+        "river/framework": "@dev"
     },
     "autoload": {
         "psr-4": {
-            "River\\Core\\": "src/",
             "App\\": "app/",
             "Database\\Seeders\\": "database/seeders/",
             "Database\\Factories\\": "database/factories/"
-        },
-        "files": ["src/helpers.php"]
+        }
     },
     "require-dev": {
         "phpunit/phpunit": "^13.4"
@@ -20,5 +19,11 @@
         "psr-4": {
             "Tests\\": "tests/"
         }
-    }
+    },
+    "repositories": [
+        {
+            "type": "path",
+            "url": "../framework"
+        }
+    ]
 }
